@@ -147,7 +147,7 @@ export function playThrough(seed = 1, { kind = 'human', items = 'case', charm = 
       roomDmg[rid] = (roomDmg[rid] ?? 0) + ev.heroDmg;
       if (kind === 'human' && canUndo(s) && s.phase !== 'lost') { bad.add(roomKey(before.room) + '|' + dir); s = undo(s); continue; }
     }
-    for (const kl of ev.kills) add(seg, HOW[kl.how] ?? kl.how);
+    for (const kl of ev.kills) add(seg, `${HOW[kl.how] ?? kl.how}:${KINDS[kl.k].boss ? '主' : KINDS[kl.k].name}`);
     if (ev.moss.length) add(seg, '苔で止める', ev.moss.length);
     if (ev.fills.length) add(seg, '玉で穴を埋める', ev.fills.length);
     if (ev.arrows) add(seg, '向き床を通す');

@@ -14,7 +14,7 @@ export const ITEM_TEXT = {
 export const CHARM_TEXT = {
   helm: 'ハートの上限が1つ増える',
   feather: '騎士が穴に落ちない',
-  thornShield: '騎士に当ててきた魔物も1減る',
+  thornShield: 'いばら・とげ玉で騎士が痛くならない。当ててきた魔物も1減る',
   gauntlet: '騎士の当てる力が2。かたい虫にも効く',
   hourglass: '戻すが章ごとに2回増える',
   map: '道具を4つから選べる',

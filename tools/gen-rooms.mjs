@@ -15,16 +15,16 @@ const TRIES = Number(process.argv[3] ?? 4000);
 const SPEC = {
   1: { n: 7, pillars: [2, 5], holes: [1, 3], foes: { slime: [2, 3] }, balls: [0, 0], len: [3, 5], band: [0, 3], noHurt: true, need: (e) => e.some((v) => v.kills.some((k) => k.by === 'hero')) },
   2: { n: 7, pillars: [1, 4], holes: [1, 3], foes: { slime: [1, 2], shell: [1, 2] }, balls: [1, 2], len: [4, 7], band: [1, 5], need: (e) => e.some((v) => v.kills.some((k) => k.how === 'ball')) },
-  3: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [1, 3], thorns: [1, 3], foes: { slime: [1, 2], shell: [0, 1], urchin: [1, 1] }, balls: [0, 1], len: [5, 8], band: [2, 7], need: (e) => e.some((v) => v.kills.some((k) => k.how === 'thorn')) && e.some((v) => v.moss.length) },
-  4: { n: 7, pillars: [1, 3], holes: [1, 3], moss: [0, 2], thorns: [0, 2], foes: { ghost: [1, 2], statue: [1, 1], slime: [0, 1] }, balls: [0, 1], len: [6, 9], band: [3, 9], need: (e) => e.some((v) => v.kills.some((k) => k.k === 'ghost')) },
-  5: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [2, 4], foes: { slime: [1, 2], shell: [0, 1], urchin: [0, 1], ghost: [0, 1] }, balls: [0, 2], len: [7, 10], band: [4, 11], need: (e) => e.reduce((a, v) => a + v.arrows, 0) >= 2 },
+  3: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [1, 3], thorns: [1, 3], foes: { slime: [0, 1], shell: [1, 1], urchin: [1, 1] }, balls: [0, 1], len: [5, 8], band: [3, 8], need: (e) => e.some((v) => v.kills.some((k) => k.how === 'thorn')) && e.some((v) => v.moss.length) },
+  4: { n: 7, pillars: [1, 3], holes: [1, 3], moss: [0, 2], thorns: [0, 2], foes: { ghost: [1, 2], statue: [1, 1], slime: [0, 1] }, balls: [0, 1], len: [6, 9], band: [4, 10], need: (e) => e.some((v) => v.kills.some((k) => k.k === 'ghost')) },
+  5: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [2, 4], foes: { slime: [0, 1], shell: [0, 1], urchin: [0, 1], ghost: [1, 1], statue: [0, 1] }, balls: [0, 2], len: [7, 10], band: [6, 12], need: (e) => e.reduce((a, v) => a + v.arrows, 0) >= 2 },
 };
 const BOSS = {
   1: { n: 8, boss: 'bigslime', pillars: [2, 4], holes: [1, 2], foes: { slime: [1, 2] }, balls: [0, 0], len: [5, 8], band: [0, 6], noHurt: true },
   2: { n: 8, boss: 'bigshell', pillars: [2, 4], holes: [1, 2], foes: { slime: [0, 1] }, balls: [2, 3], len: [6, 9], band: [1, 8] },
-  3: { n: 8, boss: 'thornking', pillars: [1, 3], holes: [0, 1], moss: [1, 2], thorns: [1, 3], foes: { slime: [0, 1] }, balls: [1, 2], len: [7, 10], band: [2, 9] },
+  3: { n: 8, boss: 'thornking', pillars: [1, 3], holes: [0, 1], moss: [1, 2], thorns: [1, 3], foes: { urchin: [0, 1] }, balls: [1, 2], len: [7, 10], band: [3, 10] },
   4: { n: 8, boss: 'giant', pillars: [1, 3], holes: [1, 2], moss: [0, 2], thorns: [0, 2], foes: { ghost: [1, 1] }, balls: [1, 2], len: [7, 10], band: [3, 11] },
-  5: { n: 8, boss: 'boxking', pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [1, 3], foes: { slime: [0, 1] }, balls: [2, 3], len: [8, 11], band: [4, 12] },
+  5: { n: 8, boss: 'boxking', pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [1, 3], foes: { ghost: [0, 1] }, balls: [2, 3], len: [8, 11], band: [5, 13] },
 };
 
 let seed = 20261222;
@@ -125,6 +125,7 @@ function build(spec, ch, prefix, per, tries) {
     const sc = score(tpl, sol);
     const { D, dmg } = roomTrial({ ...tpl, par: sol.len });
     if (spec.noHurt && dmg > 0) continue;
+    if (dmg > (spec.boss ? 1 : 2)) continue;
     if (spec.band && (D < spec.band[0] || D > spec.band[1])) continue;
     ok.push({ ...tpl, par: sol.len, best: sol.dirs, D, _s: sc.s + D, _chain: sc.chain, _traps: sc.traps });
   }

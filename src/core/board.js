@@ -80,7 +80,7 @@ function strikeDamage(by, to, fx) {
     if (!T.enemy) return [0, 0];
     const pow = fx.gauntlet ? 2 : 1;
     const dmg = T.hard && !fx.gauntlet ? 0 : pow;
-    return [dmg, T.spiky ? 1 : 0];
+    return [dmg, T.spiky && !fx.thornShield ? 1 : 0];
   }
   if (B.enemy && to.k === 'hero') return [B.hit ?? 1, fx.thornShield ? 1 : 0];
   return [0, 0];
@@ -128,7 +128,7 @@ export function tilt(r0, dir, fx = {}) {
         if (moved === 0) break;
         // 当てる
         let selfDmg = 0;
-        if (thorn && P.creature) {
+        if (thorn && P.creature && !(p.k === 'hero' && fx.thornShield)) {
           selfDmg += 1;
           ev.thorns.push({ id: p.id, step: moved });
         }
