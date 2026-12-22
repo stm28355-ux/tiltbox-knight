@@ -60,9 +60,9 @@ export function pieceArt(k) {
         ${eyes(50, 44, 11, 4.8)}${blush(50, 54, 18)}<ellipse cx="50" cy="58" rx="4" ry="5" fill="${OL}"/>
         <ellipse cx="38" cy="28" rx="7" ry="4" fill="#fff" opacity=".8"/>`;
     case 'statue':
-      return `${shadow(34)}<path d="M20 86 L20 40 Q20 14 50 14 Q80 14 80 40 L80 86Z" fill="url(#gStone)" stroke="${OL}" stroke-width="${SW}" stroke-linejoin="round"/>
+      return `${shadow(34)}<path d="M20 86 L20 40 Q20 14 50 14 Q80 14 80 40 L80 86Z" fill="url(#gStatue)" stroke="${OL}" stroke-width="${SW}" stroke-linejoin="round"/>
         <path d="M28 34 Q50 22 72 34" fill="none" stroke="#8b8fa0" stroke-width="4"/>
-        <rect x="32" y="42" width="12" height="9" rx="3" fill="#ffd45a" stroke="${OL}" stroke-width="2.5"/><rect x="56" y="42" width="12" height="9" rx="3" fill="#ffd45a" stroke="${OL}" stroke-width="2.5"/>
+        <circle cx="38" cy="46" r="10" fill="#7ff3ff" opacity=".45"/><circle cx="62" cy="46" r="10" fill="#7ff3ff" opacity=".45"/><rect x="32" y="42" width="12" height="9" rx="3" fill="#bff8ff" stroke="${OL}" stroke-width="2.5"/><rect x="56" y="42" width="12" height="9" rx="3" fill="#bff8ff" stroke="${OL}" stroke-width="2.5"/>
         <path d="M40 66 L60 66" stroke="${OL}" stroke-width="4" stroke-linecap="round"/><path d="M30 76 L70 76" stroke="#8b8fa0" stroke-width="3"/>`;
     case 'bigslime':
       return `<ellipse cx="100" cy="182" rx="76" ry="14" fill="#000" opacity=".18"/>
@@ -132,8 +132,8 @@ export function tileArt(c, th) {
         <circle cx="54" cy="56" r="7" fill="#ffd1dc" stroke="${OL}" stroke-width="2.5"/>`;
     case '^': case '>': case 'v': case '<': {
       const rot = { '^': 0, '>': 90, v: 180, '<': 270 }[c];
-      return `<rect x="8" y="8" width="84" height="84" rx="12" fill="#ffe7a0" stroke="#c9922a" stroke-width="3"/>
-        <g transform="rotate(${rot} 50 50)"><path d="M50 18 L80 50 L62 50 L62 82 L38 82 L38 50 L20 50Z" fill="#f0a42a" stroke="${OL}" stroke-width="3.5" stroke-linejoin="round"/></g>`;
+      return `<rect x="8" y="8" width="84" height="84" rx="12" fill="#cfe9f0" stroke="#5a9ab0" stroke-width="3"/>
+        <g transform="rotate(${rot} 50 50)" fill="none" stroke="#2f6f9a" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"><path d="M24 50 L50 24 L76 50"/><path d="M24 76 L50 50 L76 76" opacity=".55"/></g>`;
     }
     default:
       return '';
@@ -147,6 +147,7 @@ export const DEFS = `<defs>
   <linearGradient id="gShell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb35c"/><stop offset="1" stop-color="#e2602e"/></linearGradient>
   <radialGradient id="gUrchin" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#f6d2ff"/><stop offset="1" stop-color="#a65ac8"/></radialGradient>
   <linearGradient id="gGhost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f0ff"/><stop offset="1" stop-color="#b9a6f2"/></linearGradient>
+  <linearGradient id="gStatue" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d6e6"/><stop offset="1" stop-color="#6f819c"/></linearGradient>
   <linearGradient id="gStone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0dcb4"/><stop offset="1" stop-color="#b8945e"/></linearGradient>
   <linearGradient id="gPillar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a868"/><stop offset="1" stop-color="#b9783e"/></linearGradient>
   <radialGradient id="gKing" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#f0d6ff"/><stop offset=".55" stop-color="#a77be0"/><stop offset="1" stop-color="#6a44b0"/></radialGradient>

@@ -93,3 +93,67 @@ test('お手本のボットは最後の章まで届く', () => {
     assert.equal(r.segs.length, CHAPTERS.length);
   }
 });
+
+// 2回目の確かめで見つかった物（詰んだ知らせ・ヒント・保存の部屋）
+import { canClear, leastDamage } from '../src/core/solver.js';
+import { stuckInfo, fixRooms, tplById, jumpTo } from '../src/core/game.js';
+import { KINDS, DIR_KEYS } from '../src/core/board.js';
+
+const inRoom = (id, items = [], charms = []) => { const s = jumpTo(1, 1, 0, { items, charms }); const t = tplById(id); return { ...s, room: makeRoom(t), par: t.par }; };
+
+test('詰んだかは、傷を数えずに形だけで最後まで調べる', () => {
+  // 騎士だけが残り、魔物が穴の向こうに無い形
+  const r = room(['.......', '.......', '.......', '...#...', '.......', '.......', '.......'], [['hero', 0, 0], ['shell', 3, 2]]);
+  assert.equal(canClear(r), false, 'かたい虫は騎士では倒れない（玉もいばらも穴もない）');
+  const r2 = room(E7, [['hero', 0, 0], ['slime', 6, 6]]);
+  assert.equal(canClear(r2), true);
+  const ld = leastDamage(room(E7, [['hero', 3, 3], ['slime', 3, 0]]));
+  assert.ok(ld && ld.dirs.length > 0, '傷が一番少ない道が出る');
+});
+
+test('入門の部屋は、傷なしで行ける形のどこからでも、傷なしで片づく（わなが無い）', () => {
+  for (const ch of [1, 2, 3, 4, 5]) {
+    const tpl = ROOMS.intro[ch];
+    const seen = new Set([roomKey(makeRoom(tpl))]);
+    let fr = [makeRoom(tpl)];
+    while (fr.length) {
+      const nx = [];
+      for (const r of fr) for (const d of DIR_KEYS) {
+        const { room: a, ev } = tilt(r, d);
+        if (!ev.moved || ev.heroDmg || seen.has(roomKey(a))) continue;
+        seen.add(roomKey(a));
+        if (!a.p.some((q) => KINDS[q.k].enemy)) continue;
+        assert.ok(solve(a, { maxDepth: 14 }), `${tpl.id} にわな`);
+        nx.push(a);
+      }
+      fr = nx;
+    }
+  }
+});
+
+test('束の部屋は、お守りを持っても傷なしで par 手以内に解ける', () => {
+  const fxs = [];
+  for (let m = 1; m < 8; m++) fxs.push({ feather: !!(m & 1), thornShield: !!(m & 2), gauntlet: !!(m & 4) });
+  for (const list of [...Object.values(ROOMS.pool), ...Object.values(ROOMS.boss)]) for (const t of list) {
+    for (const fx of fxs) assert.ok(solve(makeRoom(t), { maxDepth: t.par, fx, maxStates: 200000 }), `${t.id} ${JSON.stringify(fx)}`);
+  }
+});
+
+test('道具を置けばまだ片づく形は「詰んだ」と言わない', () => {
+  // 止め所が足りず傾けるだけでは当てられないが、杭を1本立てれば当てられる形
+  const r = room(['.......', '.......', '#.....#', '.......', '.......', '....#..', '.......'], [['hero', 6, 4], ['slime', 0, 0]]);
+  const s = { ...jumpTo(1, 1, 0, { items: ['stake'] }), room: r };
+  assert.equal(stuckInfo({ ...s, items: [] }), 'stuck', '道具なしでは詰み');
+  assert.equal(stuckInfo(s), 'item', '杭があれば、まだ片づく');
+  assert.equal(stuckInfo(inRoom(ROOMS.intro[1].id)), null, '始めの形は詰んでいない');
+});
+
+test('保存の部屋が束に無い時は、その章を始めからにする', () => {
+  const s = jumpTo(3, 2, 2, { charms: ['helm'], items: ['stake'] });
+  const broken = { ...s, rooms: s.rooms.map((id, i) => (i === 1 ? 'r2-なくなった' : id)) };
+  const f = fixRooms(broken);
+  assert.equal(f.ch, 2);
+  assert.equal(f.ri, 0);
+  assert.ok(f.rooms.every((id) => tplById(id)));
+  assert.equal(fixRooms(s), s, '部屋があればそのまま');
+});

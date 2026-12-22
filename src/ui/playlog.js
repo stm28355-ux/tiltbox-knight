@@ -6,7 +6,7 @@
 import { VERSION } from '../version.js';
 
 const ID = 'tiltbox-knight';
-const MAX = 20000;
+const MAX = 5000;
 const KEY = `${ID}-playlog`;
 let log = [];
 let t0 = Date.now();
@@ -18,6 +18,8 @@ export function note(kind, what = '') {
   log.push([Date.now() - t0, kind, screen(), what]);
   if (log.length > MAX) log.splice(0, log.length - MAX);
 }
+// 保存がいっぱいの時：古い記録を半分にして書き直す
+export function trimPlaylog() { log.splice(0, Math.ceil(log.length / 2)); keep(); }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify({ t0, log })); } catch { /* いっぱい */ } };
 
 // 集中した間（戦い・ミニゲーム）。what は「始め:名前[:詳しく]」「終わり:名前:結果[:詳しく]」

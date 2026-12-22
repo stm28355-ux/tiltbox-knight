@@ -165,8 +165,10 @@ img, svg { -webkit-user-drag: none; }
 @keyframes spark { from { transform: scale(0.3); } 60% { opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
 .fx-pop { animation: pop 0.8s forwards; }
 @keyframes pop { from { transform: translateY(10px); opacity: 0; } 20% { opacity: 1; transform: translateY(0); } 80% { opacity: 1; } to { transform: translateY(-30px); opacity: 0; } }
-body.flash::after { content: ""; position: fixed; inset: 0; z-index: 20; pointer-events: none; box-shadow: inset 0 0 120px 40px rgba(255, 60, 70, 0.55); animation: flash 0.45s forwards; }
-@keyframes flash { to { opacity: 0; } }
+/* 傷の赤い光（飾りの body::after とは別の要素。上書きして飾りを消さない） */
+#flash { position: fixed; inset: 0; z-index: 20; pointer-events: none; opacity: 0; box-shadow: inset 0 0 120px 40px rgba(255, 60, 70, 0.55); }
+#flash.on { animation: flash 0.45s forwards; }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
 
 /* 盤の上の知らせ */
 .toast {
@@ -295,8 +297,34 @@ body.flash::after { content: ""; position: fixed; inset: 0; z-index: 20; pointer
 @media (max-width: 900px) {
   .game { grid-template-columns: 1fr; height: auto; }
   .stage { order: -1; container-type: inline-size; }
-  .side-r { order: 0; }
-  .side-l { order: 1; }
+  /* 盤 → 4つの小窓 → ハート・戻す・道具 → ヒント → 記録（戻す・道具を盤の近くに） */
+  .side-r { display: contents; }
+  .side-r > h3 { display: none; }
+  .minis { order: 0; }
+  .side-l { order: 1; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; padding: 10px 12px; }
+  .side-l .ch-info { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 10px; padding: 4px 8px; }
+  .side-l .ch-title { font-size: 16px; }
+  .side-l .rooms, .side-l .goal { margin-top: 0; }
+  .side-l .rooms { gap: 3px; }
+  .side-l .rm { width: 26px; height: 26px; font-size: 12px; }
+  .side-l .goal { flex-basis: 100%; }
+  .side-l .blk { margin: 0; }
+  .side-l .blk h3 { display: none; }
+  .side-l .undo-row { margin: 0; }
+  .side-l .blk:has(.bag) { grid-column: 1 / -1; }
+  .side-l .blk:has(.charms) { grid-column: 1 / -1; }
+  .logo small { display: none; }
+  .logo { font-size: 18px; }
+  .hint-row { order: 2; margin: 0; padding: 0 12px; }
+  .recs { order: 3; margin: 0; padding: 10px 14px; border: 3px solid #e9cfa2; border-radius: 12px; background: #fff7e6; }
+  .dlg-m { height: min(92vh, 680px); }
+  .cards .card svg { width: 52px; height: 52px; }
+  .cards { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card { height: 150px; padding: 6px; }
+  .card span { font-size: 12px; }
+  .swap { flex-wrap: wrap; gap: 6px; }
+  .swap > span { flex-basis: 100%; }
+  .swap .slot { width: auto; flex: 1; height: 64px; }
   .minis { grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .mini { height: 100px; padding: 2px; }
   .mini-board { width: 100%; height: 62px; }

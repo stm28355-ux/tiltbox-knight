@@ -7,7 +7,7 @@ import { DEFS, THEMES, pieceArt, tileArt, pieceIcon, tileIcon, itemIcon, heartSv
 export const ITEM_TEXT = {
   stake: '空いた床に柱を1本立てる。止め所を作る',
   shovel: '穴を1つふさぐ。空いた床なら穴を1つ掘る',
-  herb: 'ハートを1つ戻す',
+  herb: 'ハートを1つ戻す。使うのも1手に数える',
   iron: '箱の壁ぎわの空いた床に、鉄の玉を1つ置く',
   mossball: '空いた床を苔にする。そこで止まる',
 };
@@ -85,7 +85,7 @@ export const GLOSSARY = [
       { id: 'hearts', name: 'ハート', fig: () => `<div class="fig-row">${heartSvg(true, 60)}${heartSvg(true, 60)}${heartSvg(false, 60)}</div>`, text: ['騎士の命。当てられる・穴に落ちる・いばらで減る。', '章の中で持ち越し、章の始めに満タンに戻る。', '0 になったら、戻すか、章の始めから（部屋は同じ）。'] },
       { id: 'undo', name: '戻す', fig: () => `<div class="fig-row">${undoSvg(80)}</div>`, text: ['1手前に戻る（Z キー）。ハートも戻る。', `章ごとに ${BASE_UNDOS} 回。お守りで増える。`] },
       { id: 'stars', name: '★', fig: () => `<div class="fig-row">${starSvg(true, 56)}${starSvg(true, 56)}${starSvg(true, 56)}</div>`, text: ['傷なしで、一番少ない手数以内に片づけると★3。', '2手多いまで★2、それより多いと★1。傷を受けたら★2まで。', '道具を使うのも1手。ヒントを見た部屋は★1。'] },
-      { id: 'hint', name: 'ヒント', fig: () => `<div class="fig-row">${arrowSvg('right', 80)}</div>`, text: ['今の形から、傷なしで片づく次の1手を見せる（H キー）。', '見た部屋の★は1つになる。'] },
+      { id: 'hint', name: 'ヒント', fig: () => `<div class="fig-row">${arrowSvg('right', 80)}</div>`, text: ['今の形から、傷なしで片づく次の1手を見せる（H キー）。傷なしの道が無ければ、傷が一番少ない道。', '見た部屋の★は1つになる。', 'もう片づかない形になると、上の帯と窓で知らせる。'] },
     ],
   },
   {

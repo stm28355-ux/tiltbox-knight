@@ -1,7 +1,7 @@
 // 画面の入口。心臓部（core）の関数を呼び、描く。押した時の処理と描く処理を分ける。
 import * as G from '../core/game.js';
-import { KINDS, enemiesLeft, tilt, DIR_KEYS } from '../core/board.js';
-import { solve } from '../core/solver.js';
+import { KINDS, enemiesLeft, tilt, DIR_KEYS, roomKey } from '../core/board.js';
+import { solve, leastDamage } from '../core/solver.js';
 import { VERSION } from '../version.js';
 import { TEST, SCENE, SCENES, scene, now, loop } from './test.js';
 import { load, save, wipe, loadSettings, saveSettings, loadRecords, saveRecords, addCount, setMax, exportText, importText } from './store.js';
@@ -9,12 +9,12 @@ import { wake, play, setAudio } from './audio.js';
 import { openDialog, closeDialog, dialogOpen } from './dialog.js';
 import { openGlossary } from './glossary.js';
 import { num, time } from './format.js';
-import { startPlaylog, exportPlaylog, note } from './playlog.js';
+import { startPlaylog, exportPlaylog, note, trimPlaylog } from './playlog.js';
 import { boardSvg, showGhost, showMarks, animate, cellAt } from './boardview.js';
 import { THEMES, pieceIcon, tileIcon, itemIcon, heartSvg, starSvg, undoSvg, arrowSvg } from './art.js';
 import { ITEM_TEXT, CHARM_TEXT, FRESH_ICONS } from './glossary-data.js';
 
-let s = load() ?? G.newGame(Date.now() % 100000);
+let s = G.fixRooms(load()) ?? G.newGame(Date.now() % 100000);
 let rec = loadRecords();
 const settings = loadSettings();
 setAudio(settings);
@@ -24,6 +24,7 @@ let queued = null;
 let mode = null; // { item: 番号 } 道具を置く所を選んでいる
 let hover = null;
 let hintDir = null;
+let hintNote = ''; // ヒントの向きの横に出す言葉（傷を受ける道など）
 let previews = null; // 4方向の先の形
 let showTitle = !TEST;
 const DIR_NAME = { up: '上', right: '右', down: '下', left: '左' };
@@ -46,8 +47,49 @@ scene('long', '一番長くなる記録（はみ出しの確かめ）', () => {
   s = { ...G.jumpTo(9, 5, 3, { charms: Object.keys(G.CHARMS), items: ['mossball', 'mossball', 'mossball'] }), starSum: 75, tilts: 999 };
   rec = { counts: { clears: 9999, kills: 99999, rooms: 99999 }, max: { chain: 9, stars: 75 }, playSec: 359999, laps: [4999, 4999, 4999, 4999, 4999] };
 });
+scene('stuck', 'もう片づかない形の窓', () => {
+  // 2章の入門から、詰む形になる押し方を探して進める
+  let fr = [G.jumpTo(12, 2, 0)];
+  for (let d = 0; d < 5 && fr.length; d++) {
+    const nx = [];
+    for (const x of fr) for (const k of DIR_KEYS) { const n = G.doTilt(x, k); if (n.lastEv?.moved && n.phase === 'play') { if (G.stuckInfo(n) === 'stuck') { s = n; return () => stuckDialog(); } nx.push(n); } }
+    fr = nx.slice(0, 200);
+  }
+  s = G.jumpTo(12, 2, 0);
+  return () => stuckDialog();
+});
 scene('help', '遊び方と用語集', () => () => openGlossary('tilt'));
 scene('settings', '設定', () => () => openSettings());
+
+// 詰んだか（G.stuckSteps）。行ける形が何万もある部屋では 1 秒ほどかかるので、12ms ずつ進めて画面を止めない。
+// 形・袋・お守りが同じなら前の答えを使う。stuckNow は分かっている答えだけを返す（調べている間は null）
+let stuckMemo = { key: '', v: null };
+let stuckJob = null;
+let stuckTold = false; // 「道具なら片づく」を言ったか（片づく形に戻ったら、また言う）
+const stuckKey = () => `${roomKey(s.room)}|${s.items.join(',')}|${s.charms.join(',')}`;
+const stuckNow = () => (s.phase === 'play' && stuckMemo.key === stuckKey() ? stuckMemo.v : null);
+function checkStuck(onDone) {
+  if (s.phase !== 'play') return;
+  const key = stuckKey();
+  if (stuckMemo.key === key) { onDone?.(stuckMemo.v); return; }
+  if (stuckJob?.key === key) { if (onDone) stuckJob.onDone = onDone; return; }
+  const job = { key, it: G.stuckSteps(s), onDone };
+  stuckJob = job;
+  const step = () => {
+    if (stuckJob !== job) return; // 形が変わった
+    const t0 = performance.now();
+    let r;
+    do { r = job.it.next(); } while (!r.done && performance.now() - t0 < 12);
+    if (!r.done) { setTimeout(step, 0); return; }
+    stuckJob = null;
+    stuckMemo = { key, v: r.value };
+    if (!r.value) stuckTold = false;
+    if (s.phase !== 'play' || stuckKey() !== key) return;
+    renderPanels();
+    job.onDone?.(r.value);
+  };
+  step();
+}
 
 // ---- 描く ----
 const $game = document.getElementById('game');
@@ -82,6 +124,9 @@ function renderPanels() {
   document.body.dataset.ch = s.ch;
   document.body.dataset.screen = s.phase === 'play' ? (G.isBossRoom(s) ? 'boss' : 'room') : s.phase;
   const t = G.nextTask(s);
+  const st = stuckNow();
+  if (st === 'stuck') { t.text = 'もう片づかない：戻すか、章の始めから'; t.left = 0; }
+  else if (st === 'item') { t.text = '傾けるだけでは片づかない：道具を置く'; t.left = 0; }
   document.getElementById('now').innerHTML = `<b>今やること</b><span>${t.text}</span>${t.left > 0 ? `<span class="left">${[...s.room.p.filter((q) => KINDS[q.k].enemy)].slice(0, 6).map((q) => pieceIcon(q.k, 26)).join('')}<em>あと ${t.left}</em></span>` : ''}`;
   $game.querySelector('.ch-no').textContent = `${s.ch}章`;
   $game.querySelector('.ch-title').textContent = th.name;
@@ -103,7 +148,7 @@ function renderPanels() {
   $game.querySelector('.charms').innerHTML = s.charms.length ? s.charms.map((c2) => `<span class="charm" title="${G.CHARMS[c2].name}：${CHARM_TEXT[c2]}">${itemIcon(c2, 34)}<span>${G.CHARMS[c2].name}</span></span>`).join('') : '<span class="none">主を倒すと選べる</span>';
   const hint = $game.querySelector('.hint');
   hint.disabled = s.phase !== 'play' || busy;
-  $game.querySelector('.hint-note').innerHTML = hintDir ? `${arrowSvg(hintDir, 22)}<span>${DIR_NAME[hintDir]}へ</span>` : G.hintedHere(s) ? '<span>この部屋は★1</span>' : '<span>見ると★1</span>';
+  $game.querySelector('.hint-note').innerHTML = hintDir ? `${arrowSvg(hintDir, 22)}<span>${DIR_NAME[hintDir]}へ${hintNote}</span>` : G.hintedHere(s) ? '<span>この部屋は★1</span>' : '<span>見ると★1</span>';
   const ttl = Object.values(rec.counts).length ? rec : rec;
   $game.querySelector('.recs').innerHTML = `
     <dt>この通しの★</dt><dd>${starSvg(true, 16)} ${num(s.starSum)}</dd>
@@ -147,10 +192,18 @@ function render() {
   renderPanels();
   renderBoard();
   renderMinis();
+  checkStuck();
 }
 
 // ---- 押した時 ----
-function persist() { if (!TEST) { save(s); saveRecords(rec); } }
+function persist() {
+  if (TEST) return;
+  if (save(s) && saveRecords(rec)) return;
+  // ブラウザの保存がいっぱい：操作の記録を短くしてから、もう一度
+  trimPlaylog();
+  if (save(s) && saveRecords(rec)) return;
+  if (!persist.told) { persist.told = true; toast('<b>保存できなかった</b><small>ブラウザの保存がいっぱい。設定の「書き出す」で写しを取っておく</small>', 4000, 'warn'); }
+}
 
 function setHover(d) {
   hover = d;
@@ -194,7 +247,7 @@ function doTilt(d) {
   animate(svg, before.room, s.room, ev, s.ch, {
     onHit: (dmg) => play(dmg ? 'hit' : 'thud'),
     onKill: (i) => play(i >= 2 ? `chain${Math.min(i, 5)}` : 'pop'),
-    onHurt: () => { play('hurt'); document.body.classList.remove('flash'); void document.body.offsetWidth; document.body.classList.add('flash'); },
+    onHurt: () => { play('hurt'); const f = document.getElementById('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on'); },
     onFall: (w) => play(w === 'hero' ? 'fall' : 'fill'),
     onDone: () => afterTilt(before, ev),
   });
@@ -211,7 +264,10 @@ function afterTilt(before, ev) {
   const still = document.querySelector('[data-dir]:hover')?.dataset.dir;
   if (still && s.phase === 'play') setHover(still);
   if (s.phase === 'lost') { play('lost'); setTimeout(lostDialog, 350); return; }
-  if (s.phase === 'play' && !solve(s.room, { maxDepth: 16, fx: G.fxOf(s), noDamage: false, maxStates: 60000, soft: true })) { play('lost'); setTimeout(stuckDialog, 300); queued = null; return; }
+  checkStuck((v) => {
+    if (v === 'stuck') { queued = null; if (!busy && !dialogOpen()) { play('lost'); setTimeout(stuckDialog, 300); } }
+    else if (v === 'item' && !stuckTold) { stuckTold = true; toast('<b>傾けるだけでは、もう片づかない</b><small>袋の道具を置けば、まだ片づく</small>', 2600, 'warn'); }
+  });
   if (s.phase !== 'play') roomDone(before);
   else if (queued) { const q = queued; queued = null; doTilt(q); }
   queued = null;
@@ -221,7 +277,8 @@ function roomDone(before) {
   play('clear');
   addCount(rec, 'rooms');
   const st = s.lastStars ?? 1;
-  toast(`<b>片づいた！</b><span class="stars">${[1, 2, 3].map((i) => starSvg(i <= st, 30)).join('')}</span><small>${s.tilts}手（傷なしの一番少ない手 ${s.par}）</small>`, 1300, 'clear');
+  const why = G.hintedHere(s) ? '・ヒントを見た → ★1' : (s.roomDmg ?? 0) > 0 ? `・傷 ${s.roomDmg} → ★2まで` : '';
+  toast(`<b>片づいた！</b><span class="stars">${[1, 2, 3].map((i) => starSvg(i <= st, 30)).join('')}</span><small>${s.tilts}手（傷なしの一番少ない手 ${s.par}）${why}</small>`, 1600, 'clear');
   if (s.phase === 'done') {
     addCount(rec, 'clears');
     setMax(rec, 'stars', s.starSum);
@@ -248,6 +305,7 @@ function doUndo() {
   closeDialog('undo');
   s = G.undo(s);
   hintDir = null;
+  stuckTold = false;
   play('undo');
   persist();
   render();
@@ -255,10 +313,21 @@ function doUndo() {
 
 function doHint() {
   if (busy || s.phase !== 'play') return;
-  const sol = solve(s.room, { maxDepth: 12, fx: G.fxOf(s), maxStates: 200000 });
-  s = G.markHint(s);
-  if (sol?.dirs.length) { hintDir = sol.dirs[0]; play('click'); }
-  else { hintDir = null; toast('<b>この形からは、傷なしでは片づかない</b><small>戻すか、章の始めから</small>', 2200, 'warn'); play('no'); }
+  const fx = G.fxOf(s);
+  let sol = solve(s.room, { maxDepth: 24, fx, maxStates: 400000 });
+  hintNote = '';
+  if (!sol) {
+    // 傷なしでは片づかない時は、傷が一番少ない道を見せる（困っている時ほどヒントが要る）
+    sol = leastDamage(s.room, fx);
+    if (sol?.dirs.length) hintNote = `（傷 ${sol.dmg} を受ける道）`;
+  }
+  if (sol?.dirs.length) { s = G.markHint(s); hintDir = sol.dirs[0]; play('click'); }
+  else {
+    hintDir = null;
+    const st = stuckNow() ?? G.stuckInfo(s);
+    toast(st === 'item' ? '<b>傾けるだけでは、もう片づかない</b><small>袋の道具を置けば、まだ片づく</small>' : '<b>この形からは、もう片づかない</b><small>戻すか、章の始めから</small>', 2400, 'warn');
+    play('no');
+  }
   persist();
   render();
 }
@@ -328,7 +397,12 @@ function titleDialog() {
     },
     buttons: [
       ...(has && !has.done ? [{ label: 'つづける', main: true, act: 'continue' }] : []),
-      { label: has && !has.done ? 'はじめから' : 'はじめる', main: !(has && !has.done), act: 'new', onClick: () => { if (has) { s = G.newGame(Date.now() % 100000); lapStart = now(); persist(); render(); } } },
+      { label: has && !has.done ? 'はじめから' : 'はじめる', main: !(has && !has.done), act: 'new', close: !(has && !has.done), onClick: (el) => {
+        // 途中の通しを消すので、2回押す（設定の「消して始める」・左の「章の始めから」と同じ）
+        if (has && !has.done && performance.now() - (el._armed ?? -1e9) > 3000) { el._armed = performance.now(); el.textContent = `もう一度押すと、今の通し（${has.ch}章）が消える`; setTimeout(() => { if (el.isConnected) el.textContent = 'はじめから'; }, 3000); return; }
+        if (has) { s = G.newGame(Date.now() % 100000); lapStart = now(); persist(); render(); }
+        if (has && !has.done) closeDialog('new');
+      } },
     ],
     onClose: (why) => { if (why === 'new' || (s.phase === 'play' && s.ri === 0 && s.tilts === 0 && s.ch === 1)) setTimeout(chapterDialog, 50); else setTimeout(phaseDialog, 50); },
   });
@@ -459,23 +533,28 @@ function openSettings() {
       el.innerHTML = `
         <label class="row"><span>音量</span><input type="range" min="0" max="1" step="0.05" value="${settings.volume}" data-act="volume"></label>
         <label class="row"><span>音を切る</span><input type="checkbox" ${settings.mute ? 'checked' : ''} data-act="mute"></label>
-        <div class="row"><span>章の始めから</span><button class="btn" data-act="retry">やり直す</button></div>
+        <div class="row"><span>章の始めから</span><button class="btn retry-set" data-act="retry-set">やり直す</button></div>
         <div class="row"><span>保存</span><button class="btn" data-act="export">書き出す</button><button class="btn" data-act="import">読み込む</button></div>
         <textarea class="io" rows="3" placeholder="書き出した文字列"></textarea>
         <div class="row"><span>操作の記録</span><button class="btn" data-act="playlog">書き出す</button></div>
-        <div class="row"><span>初めから</span><button class="btn btn-warn" data-act="reset">消して始める</button></div>
+        <div class="row"><span>はじめから</span><button class="btn btn-warn" data-act="reset">消して始める</button></div>
         <p class="ver">版 ${VERSION}</p>`;
       const io = el.querySelector('.io');
       el.querySelector('[data-act=volume]').addEventListener('input', (e) => { settings.volume = Number(e.target.value); setAudio(settings); saveSettings(settings); });
       el.querySelector('[data-act=mute]').addEventListener('change', (e) => { settings.mute = e.target.checked; setAudio(settings); saveSettings(settings); });
-      el.querySelector('[data-act=retry]').addEventListener('click', () => { if (s.phase !== 'done') { s = G.retryChapter(s); mode = null; hintDir = null; persist(); render(); closeDialog('retry'); } });
+      const rs = el.querySelector('[data-act=retry-set]');
+      rs.addEventListener('click', () => {
+        if (s.phase === 'done') return;
+        if (performance.now() - (rs._armed ?? -1e9) > 3000) { rs._armed = performance.now(); rs.textContent = 'もう一度押す'; setTimeout(() => { if (rs.isConnected) rs.textContent = 'やり直す'; }, 3000); return; }
+        s = G.retryChapter(s); mode = null; hintDir = null; play('ok'); persist(); render(); closeDialog('retry');
+      });
       el.querySelector('[data-act=export]').addEventListener('click', () => { io.value = exportText(s); io.select(); });
       el.querySelector('[data-act=import]').addEventListener('click', () => {
-        try { s = importText(io.value); persist(); render(); closeDialog('import'); } catch (err) { io.value = ''; io.placeholder = err.message; }
+        try { s = G.fixRooms(importText(io.value)); mode = null; hintDir = null; persist(); render(); closeDialog('import'); setTimeout(phaseDialog, 50); } catch { io.value = ''; io.placeholder = 'このゲームの書き出しではありません'; }
       });
       el.querySelector('[data-act=playlog]').addEventListener('click', exportPlaylog);
       const reset = el.querySelector('[data-act=reset]');
-      let armed = 0;
+      let armed = -1e9;
       reset.addEventListener('click', () => {
         if (performance.now() - armed > 3000) { armed = performance.now(); reset.textContent = 'もう一度押すと消える'; return; }
         wipe(); s = G.newGame(Date.now() % 100000); persist(); render(); closeDialog('reset'); setTimeout(chapterDialog, 60);
@@ -494,8 +573,8 @@ document.addEventListener('click', (e) => {
   else if (a === 'undo') doUndo();
   else if (a === 'retry') {
     if (busy || s.phase === 'done') return;
-    if (performance.now() - (el._armed ?? 0) > 3000) { el._armed = performance.now(); el.textContent = 'もう一度押す'; setTimeout(() => { if (el.isConnected) el.textContent = '章の始めから'; }, 3000); return; }
-    closeDialog('retry'); s = G.retryChapter(s); mode = null; hintDir = null; play('ok'); persist(); render();
+    if (performance.now() - (el._armed ?? -1e9) > 3000) { el._armed = performance.now(); el.textContent = 'もう一度押す'; setTimeout(() => { if (el.isConnected) el.textContent = '章の始めから'; }, 3000); return; }
+    el._armed = -1e9; el.textContent = '章の始めから'; closeDialog('retry'); s = G.retryChapter(s); mode = null; hintDir = null; play('ok'); persist(); render();
   }
   else if (a === 'hint') doHint();
   else if (a === 'help') { play('click'); openGlossary(); }

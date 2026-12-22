@@ -3,6 +3,7 @@
 import { rand } from './rng.js';
 import { KINDS, TILES, cleared, cloneRoom, enemiesLeft, makeRoom, tileAt, tilt } from './board.js';
 import { ROOMS } from './rooms.js';
+import { canClearSteps, runSteps } from './solver.js';
 
 export const SAVE_VERSION = 1;
 export const BAG_MAX = 3;
@@ -215,6 +216,38 @@ export function nextTask(s) {
 }
 
 export { enemiesLeft };
+
+// 詰んだか：null＝まだ片づく（分からない時も）／'item'＝傾けるだけでは片づかないが、袋の道具を1つ今置けば片づく／'stuck'＝どちらでも片づかない
+// 画面では stuckSteps を少しずつ進める（重い部屋で止まらないように）。テスト・道具は stuckInfo で一度に
+export function* stuckSteps(s) {
+  if (s.phase !== 'play' || !s.room) return null;
+  const fx = fxOf(s);
+  if ((yield* canClearSteps(s.room, fx)) !== false) return null;
+  // 袋の道具を今1つ置けば片づくか。置く所を全部試すので、全部で調べる形の数に上限を付け、越えたら「分からない」（知らせない）
+  const budget = { left: 200000 };
+  const tried = new Set();
+  for (let i = 0; i < s.items.length; i++) {
+    const k = s.items[i];
+    if (!ITEMS[k]?.place || tried.has(k)) continue;
+    tried.add(k);
+    for (let y = 0; y < s.room.h; y++) for (let x = 0; x < s.room.w; x++) {
+      if (!canPlace(s, i, x, y)) continue;
+      const v = yield* canClearSteps(useItem(s, i, x, y).room, fx, 60000, budget);
+      if (v === true) return 'item';
+      if (v === null) return null;
+    }
+  }
+  return 'stuck';
+}
+export const stuckInfo = (s) => runSteps(stuckSteps(s));
+
+// 部屋の束が変わって、保存の部屋が無くなった時は、その章を始めから（お守り・道具は章の始めのまま）
+export function fixRooms(s) {
+  if (!s || (s.rooms ?? []).every((id) => tplById(id))) return s;
+  const c = s.chStart ?? { items: s.items, charms: s.charms, starSum: s.starSum, rs: s.rs };
+  const base = { ...s, hinted: null, rs: c.rs, items: c.items.slice(), charms: c.charms.slice(), starSum: c.starSum, roomStars: s.roomStars.slice(0, (s.ch - 1) * ROOMS_PER_CH), offer: null, done: false };
+  return startChapter(base, s.ch);
+}
 
 // ヒントを見た部屋は★が1つまで
 export const markHint = (s) => (s.phase === 'play' ? { ...s, hinted: s.ri + 1 + s.ch * 10 } : s);

@@ -59,6 +59,23 @@ try {
   await ev('document.querySelector(".dlg-back").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))');
   out.外で閉じた = (await dlg()) === null;
   out.保存の部屋 = await ev('JSON.parse(localStorage.getItem("tiltbox-knight") || "null")?.ri');
+  // 読み込み直すと題名に「つづける」「はじめから」。はじめからは2回押す（1回では消えない）
+  const seed0 = await ev('window.__state().seed');
+  await p.send('Page.navigate', { url: 'http://localhost:5392/' });
+  for (let i = 0; i < 50 && !(await p.evaluate('window.__ready === true').catch(() => false)); i++) await sleep(100);
+  out.題名のボタン = await ev('[...document.querySelectorAll(".dlg-foot .btn")].map((b) => b.textContent)');
+  await ev('[...document.querySelectorAll(".dlg-foot .btn")].pop().click()');
+  await sleep(150);
+  out.はじめから1回で消えない = (await ev('window.__state().seed')) === seed0 && (await dlg()) === 'かたむけ箱の騎士';
+  await ev('[...document.querySelectorAll(".dlg-foot .btn")].pop().click()');
+  await sleep(200);
+  out.はじめから2回で始め直す = (await ev('window.__state().seed')) !== seed0 && (await dlg()) === '1章 森の箱';
+  // 詰んだ形：窓と上の帯で知らせる
+  await p.send('Page.navigate', { url: 'http://localhost:5392/?test=stuck' });
+  for (let i = 0; i < 50 && !(await p.evaluate('window.__ready === true').catch(() => false)); i++) await sleep(100);
+  await sleep(200);
+  out.詰んだ窓 = await dlg();
+  out.詰んだ帯 = await ev('document.getElementById("now").textContent');
   out.エラー = errors;
   console.log(out);
 } finally { await conn.close(); server.close(); }

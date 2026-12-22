@@ -21,7 +21,7 @@ export function openDialog({ title, size = 'm', body, buttons = [], onClose } = 
     el.className = `btn ${b.main ? 'btn-main' : ''}`;
     el.textContent = b.label;
     el.dataset.act = b.act || 'dlg-btn';
-    el.addEventListener('click', () => { b.onClick?.(); if (b.close !== false) closeDialog(b.act || 'button'); });
+    el.addEventListener('click', () => { b.onClick?.(el); if (b.close !== false) closeDialog(b.act || 'button'); });
     foot.append(el);
   }
   wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) closeDialog('outside'); });
