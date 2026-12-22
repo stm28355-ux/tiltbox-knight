@@ -45,7 +45,7 @@ export const FRESH_ICONS = {
   2: [[() => pieceIcon('ball', 48), '鉄の玉', `当てると ${BALL_DMG} 減る。穴を埋める`], [() => pieceIcon('shell', 48), 'かたい虫', '騎士が当てても効かない']],
   3: [[() => tileIcon('m', 48), '苔', '入るとそこで止まる'], [() => tileIcon('x', 48), 'いばら', '当たった生き物が1減る'], [() => pieceIcon('urchin', 48), 'とげ玉', '騎士が当てると、騎士も1減る']],
   4: [[() => pieceIcon('ghost', 48), 'おばけ', '穴に落ちない'], [() => pieceIcon('statue', 48), '石像', '滑らない。2回当てる']],
-  5: [[() => tileIcon('>', 48), '向き床', '矢印の向きにだけ入れる'], [() => pieceIcon('boxking', 48), '箱の王', '体力 7。2×2 の大きな主']],
+  5: [[() => tileIcon('>', 48), '向き床', '矢印の向きにだけ入れる'], [() => pieceIcon('boxking', 48), '箱庭の王', '体力 7。2×2 の大きな主']],
 };
 
 const FIRST = { slime: 1, shell: 2, urchin: 3, ghost: 4, statue: 4, bigslime: 1, bigshell: 2, thornking: 3, giant: 4, boxking: 5 };

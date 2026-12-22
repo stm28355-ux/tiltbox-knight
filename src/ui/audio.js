@@ -62,6 +62,7 @@ export function play(kind) {
     case 'clear': [659, 784, 988, 1319].forEach((f, i) => tone(f, i * 0.08, 0.22, { vol: 0.22 })); break;
     case 'lost': [392, 330, 262].forEach((f, i) => tone(f, i * 0.14, 0.3, { vol: 0.18 })); break;
     case 'undo': tone(700, 0, 0.08, { vol: 0.12, slide: 0.6 }); break;
+    case 'boss': [196, 233, 196, 147].forEach((f, i) => tone(f, i * 0.16, 0.3, { type: 'sawtooth', vol: 0.08 })); break;
     case 'heal': [784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.16, { vol: 0.18 })); break;
     case 'place': tone(260, 0, 0.1, { type: 'square', vol: 0.1 }); tone(520, 0.05, 0.1, { vol: 0.12 }); break;
     default: break;

@@ -32,7 +32,7 @@ export const KINDS = {
   bigshell: { name: '大かたい虫', hp: 4, enemy: true, creature: true, hit: 2, size: 2, float: true, boss: true, hard: true },
   thornking: { name: 'いばらの王', hp: 5, enemy: true, creature: true, hit: 2, size: 2, float: true, boss: true, spiky: true },
   giant: { name: '石の巨人', hp: 5, enemy: true, creature: true, hit: 2, size: 2, float: true, boss: true, still: true },
-  boxking: { name: '箱の王', hp: 7, enemy: true, creature: true, hit: 2, size: 2, float: true, boss: true },
+  boxking: { name: '箱庭の王', hp: 7, enemy: true, creature: true, hit: 2, size: 2, float: true, boss: true },
 };
 
 export const BALL_DMG = 3;

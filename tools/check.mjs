@@ -1,6 +1,6 @@
 // 押して通す確かめ（手順13）。本物のブラウザ（画面なし）で、始める道・閉じる道を押して通し、エラーがないかを見る。
-// 見本：行動を押して章の窓を出す → Esc で閉じる → 続きが走る → 用語集で選ぶ → 窓の外で閉じる → 保存。
-// 中身に合わせて書き換える（×・Esc・窓の外・「もう一度」・最初の案内の文の通りに押す、を全部）。
+// 題名 → はじめる → 章の窓（Enter）→ お手本の手で傾けて片づける → 道具の窓を×で閉じても出直す → 選ぶ
+// → 道具を置く（右クリックでやめる・置く）→ 戻す → 用語集を開いて選び、外で閉じる → 保存。
 // node tools/check.mjs
 import { launch, attach, sleep } from './cdp.mjs';
 import { serve } from './serve.mjs';
@@ -8,28 +8,57 @@ import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const server = await serve(5392);
 const conn = await launch({ headless: true, port: 9392, userDataDir: join(tmpdir(), 'pc-' + Date.now()) });
 const errors = [];
+const out = {};
 try {
   const { targetId } = await conn.send('Target.createTarget', { url: 'about:blank' });
   const p = await attach(conn, targetId);
   await p.send('Runtime.enable');
   conn.on((m) => { if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description); if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value).join(' ')); });
-  await p.send('Page.navigate', { url: 'http://localhost:5392/?test=start' });
+  await p.send('Page.navigate', { url: 'http://localhost:5392/' });
   for (let i = 0; i < 50 && !(await p.evaluate('window.__ready === true').catch(() => false)); i++) await sleep(100);
-  const click = (sel) => p.evaluate(`(() => { const el = document.querySelector('${sel}'); if (!el) return 'なし'; el.click(); return el.disabled ? '押せない' : 'ok'; })()`, { gesture: true });
-  let n = 0;
-  while (n < 30 && !(await p.evaluate('!!document.querySelector(".dlg")'))) { await click('[data-act="act:gather"]'); n++; }
-  const title = await p.evaluate('document.querySelector(".dlg h2")?.textContent');
-  await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  const ev = (js) => p.evaluate(js, { gesture: true });
+  const key = async (k, code = k, vk = 0) => { await p.send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, code, windowsVirtualKeyCode: vk }); await p.send('Input.dispatchKeyEvent', { type: 'keyUp', key: k, code, windowsVirtualKeyCode: vk }); await sleep(60); };
+  const dlg = () => ev('document.querySelector(".dlg h2")?.textContent ?? null');
+  out.題名 = await dlg();
+  await ev('document.querySelector(".dlg-foot .btn-main").click()');
+  await sleep(200);
+  out.章の窓 = await dlg();
+  await key('Enter', 'Enter', 13);
   await sleep(100);
-  const closed = await p.evaluate('!document.querySelector(".dlg")');
-  const now = await p.evaluate('document.getElementById("now").textContent');
-  const digOpen = await p.evaluate('!document.querySelector("[data-act=\\"act:dig\\"]").disabled');
-  await click('[data-act="help"]');
-  const glOpen = await p.evaluate('!!document.querySelector(".gl")');
-  await p.evaluate('document.querySelector(".gl-item[data-id=dig]").click()');
-  const glName = await p.evaluate('document.querySelector(".gl-name").textContent');
-  await p.evaluate('document.querySelector(".dlg-back").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))');
-  const glClosed = await p.evaluate('!document.querySelector(".dlg")');
-  const saved = await p.evaluate('JSON.parse(localStorage.getItem("tiltbox-knight-test") || "null")?.ch');
-  console.log({ 押した回数: n, 窓: title, Escで閉じた: closed, 今やること: now, 掘るが開いた: digOpen, 用語集: glOpen, 選んだ項目: glName, 外で閉じた: glClosed, 保存の章: saved, エラー: errors });
+  out.章の窓が閉じた = (await dlg()) === null;
+  // お手本の手（部屋の best）で片づける
+  const best = await ev('(() => { const s = window.__state(); return s.rooms[0]; })()');
+  const dirs = await ev(`import('/src/core/game.js').then((G) => G.tplById('${best}').best)`);
+  const KEY = { up: ['ArrowUp', 38], down: ['ArrowDown', 40], left: ['ArrowLeft', 37], right: ['ArrowRight', 39] };
+  for (const d of dirs) { await key(KEY[d][0], KEY[d][0], KEY[d][1]); await sleep(900); }
+  await sleep(1500);
+  out.片づいた後の窓 = await dlg();
+  await ev('document.querySelector(".dlg-x").click()');
+  await sleep(150);
+  out.バツのあと出直す = await dlg();
+  await ev('document.querySelectorAll(".card")[window.__state().offer.findIndex((k) => k !== "herb")].click()');
+  await sleep(200);
+  out.選んだ後 = { 窓: await dlg(), 道具: await ev('window.__state().items'), 部屋: await ev('window.__state().ri') };
+  // 道具を置く：選ぶ → 右クリックでやめる → もう一度選ぶ → 光ったマスを押す
+  const it = await ev('window.__state().items[0]');
+  await ev('document.querySelector("[data-act=\'item:0\']").click()');
+  out.置く所 = await ev('document.querySelectorAll(".marks rect").length');
+  await ev('document.querySelector("#box svg").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true }))');
+  out.右クリックでやめた = (await ev('document.querySelectorAll(".marks rect").length')) === 0;
+  if (it !== 'herb') {
+    await ev('document.querySelector("[data-act=\'item:0\']").click()');
+    await ev(`(() => { const r = document.querySelector('.marks rect').getBoundingClientRect(); const e = { bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2, button: 0 }; document.querySelector('#box svg').dispatchEvent(new PointerEvent('pointerdown', e)); })()`);
+    out.置いた = (await ev('window.__state().items.length')) === 0;
+    await key('z', 'KeyZ', 90);
+    out.戻すで道具が戻った = (await ev('window.__state().items.length')) === 1;
+  }
+  await ev('document.querySelector("[data-act=help]").click()');
+  out.用語集 = await ev('!!document.querySelector(".gl")');
+  await ev('document.querySelector(".gl-item[data-id=chain]").click()');
+  out.選んだ項目 = await ev('document.querySelector(".gl-name").textContent');
+  await ev('document.querySelector(".dlg-back").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }))');
+  out.外で閉じた = (await dlg()) === null;
+  out.保存の部屋 = await ev('JSON.parse(localStorage.getItem("tiltbox-knight") || "null")?.ri');
+  out.エラー = errors;
+  console.log(out);
 } finally { await conn.close(); server.close(); }

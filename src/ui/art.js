@@ -98,12 +98,15 @@ export function pieceArt(k) {
         <path d="M24 100 L6 120 L24 130" fill="url(#gStone)" stroke="${OL}" stroke-width="5"/><path d="M176 100 L194 120 L176 130" fill="url(#gStone)" stroke="${OL}" stroke-width="5"/>`;
     case 'boxking':
       return `<ellipse cx="100" cy="184" rx="80" ry="12" fill="#000" opacity=".2"/>
-        <rect x="22" y="70" width="156" height="110" rx="14" fill="#c0503c" stroke="${OL}" stroke-width="6"/>
-        <path d="M22 96 L178 96" stroke="#ffd54a" stroke-width="8"/><rect x="88" y="86" width="24" height="28" rx="5" fill="#ffd54a" stroke="${OL}" stroke-width="4"/>
-        <path d="M14 76 Q100 10 186 76 Z" fill="#d8643e" stroke="${OL}" stroke-width="6" stroke-linejoin="round"/>
-        <path d="M60 30 L72 4 L88 22 L100 0 L112 22 L128 4 L140 30" fill="#ffd54a" stroke="${OL}" stroke-width="5" stroke-linejoin="round"/>
-        ${eyes(100, 140, 28, 9)}<path d="M80 162 Q100 152 120 162" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
-        <path d="M70 124 L86 132 M130 124 L114 132" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>`;
+        <path d="M30 170 Q10 120 40 96 L160 96 Q190 120 170 170Z" fill="#d8463c" stroke="${OL}" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M40 100 Q100 120 160 100" fill="none" stroke="#ffd54a" stroke-width="8"/>
+        <circle cx="100" cy="104" r="66" fill="url(#gKing)" stroke="${OL}" stroke-width="6"/>
+        <path d="M56 50 L64 14 L84 36 L100 6 L116 36 L136 14 L144 50Z" fill="#ffd54a" stroke="${OL}" stroke-width="5" stroke-linejoin="round"/>
+        <circle cx="100" cy="30" r="7" fill="#ff5a6e" stroke="${OL}" stroke-width="3"/>
+        <ellipse cx="74" cy="74" rx="14" ry="8" fill="#fff" opacity=".55"/>
+        ${eyes(100, 104, 24, 9)}${blush(100, 126, 40)}
+        <path d="M86 134 Q100 144 114 134" fill="none" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>
+        <path d="M66 88 L84 94 M134 88 L116 94" stroke="${OL}" stroke-width="5" stroke-linecap="round"/>`;
     default:
       return '';
   }
@@ -146,6 +149,7 @@ export const DEFS = `<defs>
   <linearGradient id="gGhost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d4ff"/></linearGradient>
   <linearGradient id="gStone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe2ea"/><stop offset="1" stop-color="#9aa0b2"/></linearGradient>
   <linearGradient id="gPillar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a868"/><stop offset="1" stop-color="#b9783e"/></linearGradient>
+  <radialGradient id="gKing" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#f0d6ff"/><stop offset=".55" stop-color="#a77be0"/><stop offset="1" stop-color="#6a44b0"/></radialGradient>
   <radialGradient id="gHole" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#0d0806"/><stop offset="1" stop-color="#3a2416"/></radialGradient>
 </defs>`;
 

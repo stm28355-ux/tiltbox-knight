@@ -230,6 +230,13 @@ function roomDone(before) {
   } else setTimeout(pickDialog, 1100);
 }
 
+function bossNotice() {
+  const b = G.bossOf(s);
+  if (!G.isBossRoom(s) || !b) return;
+  play('boss');
+  toast(`${pieceIcon(b.k, 84)}<b>主の部屋：${KINDS[b.k].name}</b><small>体力 ${b.hp}。当てられるとハート−${KINDS[b.k].hit}</small>`, 2000, 'boss');
+}
+
 function doUndo() {
   if (busy || !G.canUndo(s)) { play('no'); return; }
   closeDialog('undo');
@@ -355,12 +362,13 @@ function pickDialog() {
     persist();
     closeDialog('picked');
     render();
+    bossNotice();
   };
   openDialog({
     title: '道具を選ぶ',
     size: 'm',
     body,
-    buttons: [{ label: '取らない', act: 'skip', onClick: () => { s = G.pickItem(s, null); persist(); render(); } }],
+    buttons: [{ label: '取らない', act: 'skip', onClick: () => { s = G.pickItem(s, null); persist(); render(); bossNotice(); } }],
     onClose: (why) => { if (s.phase === 'pick' && why !== 'skip' && why !== 'picked') setTimeout(pickDialog, 30); },
   });
 }
