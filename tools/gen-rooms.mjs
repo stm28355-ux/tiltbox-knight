@@ -6,24 +6,25 @@ import { DIR_KEYS, KINDS, makeRoom, tilt } from '../src/core/board.js';
 import { solve } from '../src/core/solver.js';
 import { rand } from '../src/core/rng.js';
 import { INTRO } from '../src/core/intro-rooms.js';
+import { roomTrial } from '../src/core/bot.js';
 
 const PER = Number(process.argv[2] ?? 12);
 const TRIES = Number(process.argv[3] ?? 4000);
 
 // 章ごとの作り方。len は最短の手数の幅
 const SPEC = {
-  1: { n: 7, pillars: [2, 5], holes: [1, 3], foes: { slime: [2, 4] }, balls: [0, 0], len: [3, 5], need: (e) => e.some((v) => v.kills.some((k) => k.by === 'hero')) },
-  2: { n: 7, pillars: [1, 4], holes: [1, 3], foes: { slime: [1, 2], shell: [1, 2] }, balls: [1, 2], len: [4, 7], need: (e) => e.some((v) => v.kills.some((k) => k.how === 'ball')) },
-  3: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [1, 3], thorns: [1, 3], foes: { slime: [1, 2], shell: [0, 1], urchin: [1, 1] }, balls: [0, 1], len: [5, 8], need: (e) => e.some((v) => v.kills.some((k) => k.how === 'thorn')) && e.some((v) => v.moss.length) },
-  4: { n: 7, pillars: [1, 3], holes: [1, 3], moss: [0, 2], thorns: [0, 2], foes: { ghost: [1, 2], statue: [1, 1], slime: [0, 1] }, balls: [0, 1], len: [6, 9], need: (e) => e.some((v) => v.kills.some((k) => k.k === 'ghost')) },
-  5: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [2, 4], foes: { slime: [1, 2], shell: [0, 1], urchin: [0, 1], ghost: [0, 1] }, balls: [0, 2], len: [7, 10], need: (e) => e.reduce((a, v) => a + v.arrows, 0) >= 2 },
+  1: { n: 7, pillars: [2, 5], holes: [1, 3], foes: { slime: [2, 3] }, balls: [0, 0], len: [3, 5], band: [0, 3], noHurt: true, need: (e) => e.some((v) => v.kills.some((k) => k.by === 'hero')) },
+  2: { n: 7, pillars: [1, 4], holes: [1, 3], foes: { slime: [1, 2], shell: [1, 2] }, balls: [1, 2], len: [4, 7], band: [1, 5], need: (e) => e.some((v) => v.kills.some((k) => k.how === 'ball')) },
+  3: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [1, 3], thorns: [1, 3], foes: { slime: [1, 2], shell: [0, 1], urchin: [1, 1] }, balls: [0, 1], len: [5, 8], band: [2, 7], need: (e) => e.some((v) => v.kills.some((k) => k.how === 'thorn')) && e.some((v) => v.moss.length) },
+  4: { n: 7, pillars: [1, 3], holes: [1, 3], moss: [0, 2], thorns: [0, 2], foes: { ghost: [1, 2], statue: [1, 1], slime: [0, 1] }, balls: [0, 1], len: [6, 9], band: [3, 9], need: (e) => e.some((v) => v.kills.some((k) => k.k === 'ghost')) },
+  5: { n: 7, pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [2, 4], foes: { slime: [1, 2], shell: [0, 1], urchin: [0, 1], ghost: [0, 1] }, balls: [0, 2], len: [7, 10], band: [4, 11], need: (e) => e.reduce((a, v) => a + v.arrows, 0) >= 2 },
 };
 const BOSS = {
-  1: { n: 8, boss: 'bigslime', pillars: [2, 4], holes: [1, 2], foes: { slime: [1, 2] }, balls: [0, 0], len: [5, 8] },
-  2: { n: 8, boss: 'bigshell', pillars: [2, 4], holes: [1, 2], foes: { slime: [0, 1] }, balls: [2, 3], len: [6, 9] },
-  3: { n: 8, boss: 'thornking', pillars: [1, 3], holes: [0, 1], moss: [1, 2], thorns: [1, 3], foes: { slime: [0, 1] }, balls: [1, 2], len: [7, 10] },
-  4: { n: 8, boss: 'giant', pillars: [1, 3], holes: [1, 2], moss: [0, 2], thorns: [0, 2], foes: { ghost: [1, 1] }, balls: [1, 2], len: [7, 10] },
-  5: { n: 8, boss: 'boxking', pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [1, 3], foes: { slime: [0, 1] }, balls: [2, 3], len: [8, 11] },
+  1: { n: 8, boss: 'bigslime', pillars: [2, 4], holes: [1, 2], foes: { slime: [1, 2] }, balls: [0, 0], len: [5, 8], band: [0, 6], noHurt: true },
+  2: { n: 8, boss: 'bigshell', pillars: [2, 4], holes: [1, 2], foes: { slime: [0, 1] }, balls: [2, 3], len: [6, 9], band: [1, 8] },
+  3: { n: 8, boss: 'thornking', pillars: [1, 3], holes: [0, 1], moss: [1, 2], thorns: [1, 3], foes: { slime: [0, 1] }, balls: [1, 2], len: [7, 10], band: [2, 9] },
+  4: { n: 8, boss: 'giant', pillars: [1, 3], holes: [1, 2], moss: [0, 2], thorns: [0, 2], foes: { ghost: [1, 1] }, balls: [1, 2], len: [7, 10], band: [3, 11] },
+  5: { n: 8, boss: 'boxking', pillars: [1, 3], holes: [0, 2], moss: [0, 2], thorns: [0, 1], arrows: [1, 3], foes: { slime: [0, 1] }, balls: [2, 3], len: [8, 11], band: [4, 12] },
 };
 
 let seed = 20261222;
@@ -63,6 +64,40 @@ function makeTpl(spec, id, ch) {
   return { id, ch, rows: g.map((r) => r.join('')), pieces };
 }
 
+// 読む人の難しさ：2手先まで読む人（同じ形に戻ると減点）が、何手で片づけ、何回傷を受けるか。
+// D＝（手数−最短）＋傷×3（片づかなければ＋15）。章が進むほど D が大きい部屋を選ぶ
+function readerD(tpl) {
+  let r = makeRoom(tpl);
+  const enemies = (x) => x.p.filter((q) => KINDS[q.k].enemy).length;
+  const hpSum = (x) => x.p.filter((q) => KINDS[q.k].enemy).reduce((s, q) => s + q.hp, 0);
+  const val = (x, dmg) => -enemies(x) * 100 - hpSum(x) * 30 - dmg * 140;
+  const seen = new Map();
+  let dmg = 0;
+  let steps = 0;
+  for (; steps < 30 && enemies(r) > 0; ) {
+    let best = null;
+    for (const d of DIR_KEYS) {
+      const a1 = tilt(r, d);
+      if (!a1.ev.moved) continue;
+      let v = val(a1.room, a1.ev.heroDmg);
+      if (enemies(a1.room) > 0) {
+        let b2 = -Infinity;
+        for (const d2 of DIR_KEYS) { const a2 = tilt(a1.room, d2); if (a2.ev.moved) b2 = Math.max(b2, val(a2.room, a1.ev.heroDmg + a2.ev.heroDmg) - 1); }
+        if (b2 > -Infinity) v = Math.max(v, b2);
+      } else v += 5000;
+      const k = JSON.stringify(a1.room.p.map((q) => [q.k, q.x, q.y, q.hp])) + a1.room.t.join('');
+      v -= (seen.get(k) ?? 0) * 60;
+      if (!best || v > best.v) best = { v, a1, k };
+    }
+    if (!best) break;
+    dmg += best.a1.ev.heroDmg;
+    seen.set(best.k, (seen.get(best.k) ?? 0) + 1);
+    r = best.a1.room;
+    steps++;
+  }
+  return enemies(r) > 0 ? steps + 15 + dmg * 3 : steps + dmg * 3;
+}
+
 // 部屋のよさ：連鎖・最初の手の罠（傷を受ける向き）・使う向きの数
 function score(tpl, sol) {
   const r = makeRoom(tpl);
@@ -88,11 +123,14 @@ function build(spec, ch, prefix, per, tries) {
     if (!sol || sol.len < spec.len[0]) continue;
     if (spec.need && !spec.need(sol.evs)) continue;
     const sc = score(tpl, sol);
-    ok.push({ ...tpl, par: sol.len, best: sol.dirs, _s: sc.s, _chain: sc.chain, _traps: sc.traps });
+    const { D, dmg } = roomTrial({ ...tpl, par: sol.len });
+    if (spec.noHurt && dmg > 0) continue;
+    if (spec.band && (D < spec.band[0] || D > spec.band[1])) continue;
+    ok.push({ ...tpl, par: sol.len, best: sol.dirs, D, _s: sc.s + D, _chain: sc.chain, _traps: sc.traps });
   }
   ok.sort((a, b) => b._s - a._s);
   const pick = ok.slice(0, per);
-  console.log(`${prefix}${ch}: 候補 ${ok.length} → ${pick.length}（${((Date.now() - t0) / 1000).toFixed(1)} 秒）手数 ${pick.map((p) => p.par).join(',')} 連鎖 ${pick.map((p) => p._chain).join(',')}`);
+  console.log(`${prefix}${ch}: 候補 ${ok.length} → ${pick.length}（${((Date.now() - t0) / 1000).toFixed(1)} 秒）手数 ${pick.map((p) => p.par).join(',')} 難しさ ${pick.map((p) => p.D).join(',')} 連鎖 ${pick.map((p) => p._chain).join(',')}`);
   return pick.map(({ _s, _chain, _traps, ...rest }) => rest);
 }
 

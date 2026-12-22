@@ -47,13 +47,14 @@ function tryItem(s) {
   return best?.s ?? null;
 }
 
-function chooseDir(s, kind, rs) {
+function chooseDir(s, kind, rs, bad = new Set()) {
+  const here = roomKey(s.room);
   const depth = kind === 'naive' ? 1 : 2;
   const opts = [];
   for (const d of DIR_KEYS) {
     const n = doTilt(s, d);
     if (!n.lastEv?.moved) continue;
-    let v = value(n);
+    let v = value(n) - (bad.has(here + '|' + d) ? 100000 : 0);
     if (n.phase !== 'play' && n.phase !== 'lost') v += 5000;
     else if (depth > 1 && n.phase === 'play') v = Math.max(v, lookahead(n, depth - 1) - 1);
     opts.push([d, v]);
@@ -87,10 +88,12 @@ export function playThrough(seed = 1, { kind = 'human', items = 'case', charm = 
   let s = newGame(seed);
   let rs = seed * 7919 + 13;
   const segs = CHAPTERS.map((c) => ({ name: `${c.id}章`, turns: 0, retries: 0, dmg: 0, actions: {}, overPar: 0, rooms: 0 }));
+  const roomDmg = {};
   const add = (seg, k, n = 1) => { seg.actions[k] = (seg.actions[k] ?? 0) + n; };
   let guard = 0;
   let roomTilts = 0;
   const seen = new Map();
+  const bad = new Set();
   while (!s.done && guard++ < 6000) {
     const seg = segs[s.ch - 1];
     if (s.phase === 'pick') { s = pickItemBy(s, items, rs); roomTilts = 0; seen.clear(); continue; }
@@ -128,7 +131,7 @@ export function playThrough(seed = 1, { kind = 'human', items = 'case', charm = 
         const sol = solve(s.room, { maxDepth: 10, fx: fxOf(s), noDamage: false });
         dir = sol?.dirs[0] ?? null;
       } else {
-        [dir, rs] = chooseDir(s, kind, rs);
+        [dir, rs] = chooseDir(s, kind, rs, bad);
       }
     }
     if (!dir) { seg.retries++; if (seg.retries > maxRetries) break; s = retryChapter(s); roomTilts = 0; seen.clear(); continue; }
@@ -140,7 +143,9 @@ export function playThrough(seed = 1, { kind = 'human', items = 'case', charm = 
     roomTilts++;
     if (ev.heroDmg) {
       seg.dmg += ev.heroDmg;
-      if (kind === 'human' && canUndo(s) && s.phase !== 'lost') { s = undo(s); continue; }
+      const rid = s.rooms[s.ri];
+      roomDmg[rid] = (roomDmg[rid] ?? 0) + ev.heroDmg;
+      if (kind === 'human' && canUndo(s) && s.phase !== 'lost') { bad.add(roomKey(before.room) + '|' + dir); s = undo(s); continue; }
     }
     for (const kl of ev.kills) add(seg, HOW[kl.how] ?? kl.how);
     if (ev.moss.length) add(seg, '苔で止める', ev.moss.length);
@@ -152,5 +157,37 @@ export function playThrough(seed = 1, { kind = 'human', items = 'case', charm = 
       if (s.tilts > before.par) seg.overPar += s.tilts - before.par;
     }
   }
-  return { done: s.done, turns: segs.reduce((a, g) => a + g.turns, 0), segs, stars: s.starSum, bestChain: s.stats.bestChain, charms: s.charms, ch: s.ch };
+  return { roomDmg, done: s.done, turns: segs.reduce((a, g) => a + g.turns, 0), segs, stars: s.starSum, bestChain: s.stats.bestChain, charms: s.charms, ch: s.ch };
+}
+
+// 1部屋だけを、人に近いボット（2手先まで読む・戻さない）で遊ぶ。部屋の束を作るときの「読む人の難しさ」
+// D＝（手数−最短）＋傷×3（片づかなければ＋15）を、種3つの平均で返す
+import { makeRoom } from './board.js';
+export function roomTrial(tpl) {
+  let sum = 0;
+  let hurt = 0;
+  for (let seed = 1; seed <= 3; seed++) {
+    let s = { v: 1, seed, rs: seed, ch: tpl.ch, ri: 0, rooms: [tpl.id], room: makeRoom(tpl), par: tpl.par ?? 0, tilts: 0, hist: [], hearts: 99, undos: 0, items: [], charms: [], phase: 'play', offer: null, starSum: 0, roomStars: [], tiltsTotal: 0, done: false, stats: { kills: 0, rooms: 0, bestChain: 0, retries: 0 } };
+    let rs = seed * 31 + 7;
+    let dmg = 0;
+    let steps = 0;
+    const seen = new Map();
+    const bad = new Set();
+    while (s.phase === 'play' && steps < 40) {
+      const k = roomKey(s.room);
+      seen.set(k, (seen.get(k) ?? 0) + 1);
+      if (seen.get(k) > 3) bad.add(k + '|' + (s.lastDir ?? ''));
+      let dir;
+      [dir, rs] = chooseDir(s, 'human', rs, bad);
+      if (!dir) break;
+      const n = doTilt(s, dir);
+      dmg += n.lastEv?.heroDmg ?? 0;
+      if (n.lastEv?.heroDmg) bad.add(k + '|' + dir);
+      s = { ...n, lastDir: dir };
+      steps++;
+    }
+    hurt += dmg;
+    sum += s.phase === 'play' ? steps + 15 + dmg * 3 - (tpl.par ?? 0) : steps + dmg * 3 - (tpl.par ?? 0);
+  }
+  return { D: Math.round(sum / 3), dmg: hurt / 3 };
 }

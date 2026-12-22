@@ -21,6 +21,9 @@ console.log(`${kind}・道具 ${items}・お守り ${charm}：通し ${seeds} �
 for (let i = 0; i < n; i++) {
   console.log(`  ${segs[i].name}  手 ${avg((r) => r.segs[i].turns)}  やり直し ${avg((r) => r.segs[i].retries)}  傷 ${avg((r) => r.segs[i].dmg)}  最短より多い手 ${avg((r) => r.segs[i].overPar)}  ${Object.entries(segs[i].actions).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join('・')}`);
 }
+const rd = {};
+for (const r of runs) for (const [k, v] of Object.entries(r.roomDmg)) rd[k] = (rd[k] ?? 0) + v;
+console.log('傷の多い部屋：' + Object.entries(rd).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + v).join('・'));
 if (mono) {
   writeFileSync(mono, JSON.stringify({ game: 'Tiltbox Knight', unit: '章', segments: segs.map(({ name, actions }) => ({ name, actions: Object.fromEntries(Object.entries(actions).filter(([k]) => !k.startsWith('お守り'))) })) }, null, 1));
   console.log(`単調さの記録：${mono}`);
