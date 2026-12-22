@@ -2,7 +2,8 @@
 // noDamage のときは、騎士が傷を受ける手（当てられる・落ちる・いばら）を使わない。
 import { DIR_KEYS, cleared, roomKey, tilt } from './board.js';
 
-export function solve(room, { maxDepth = 12, noDamage = true, fx = {}, maxStates = 150000 } = {}) {
+// soft：探す数の上限を越えたら、解けないとは言わず { exceeded: true } を返す（詰んだかの知らせに使う）
+export function solve(room, { maxDepth = 12, noDamage = true, fx = {}, maxStates = 150000, soft = false } = {}) {
   if (cleared(room)) return { len: 0, dirs: [], evs: [], states: 1 };
   const seen = new Set([roomKey(room)]);
   let frontier = [{ r: room, dirs: [], evs: [], dmg: 0 }];
@@ -19,13 +20,13 @@ export function solve(room, { maxDepth = 12, noDamage = true, fx = {}, maxStates
         const n = { r, dirs: [...node.dirs, dir], evs: [...node.evs, ev], dmg: node.dmg + ev.heroDmg };
         if (cleared(r)) return { len: d, dirs: n.dirs, evs: n.evs, dmg: n.dmg, states: seen.size };
         next.push(n);
-        if (seen.size > maxStates) return null;
+        if (seen.size > maxStates) return soft ? { exceeded: true, dirs: [] } : null;
       }
     }
     frontier = next;
     if (!frontier.length) break;
   }
-  return null;
+  return soft && frontier.length ? { exceeded: true, dirs: [] } : null;
 }
 
 // その形から、傷なしで片づけられる一番少ない手数（届かなければ null）。ヒントと★に使う

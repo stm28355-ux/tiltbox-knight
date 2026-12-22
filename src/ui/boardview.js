@@ -98,10 +98,11 @@ export function showGhost(svg, from, res) {
 }
 
 // 印（道具を置ける所・ヒントの向きなど）
-export function showMarks(svg, cells, color = '#7ec8ff') {
+export function showMarks(svg, cells, color = '#7ec8ff', cur = null) {
   const g = svg.querySelector('.marks');
   if (!g) return;
-  g.innerHTML = cells.map(([x, y]) => `<rect x="${x * 100 + 8}" y="${y * 100 + 8}" width="84" height="84" rx="14" fill="${color}" opacity=".35" stroke="${color}" stroke-width="6"/>`).join('');
+  g.innerHTML = cells.map(([x, y]) => `<rect x="${x * 100 + 8}" y="${y * 100 + 8}" width="84" height="84" rx="14" fill="${color}" opacity=".35" stroke="${color}" stroke-width="6"/>`).join('')
+    + (cur ? `<rect class="cur" x="${cur[0] * 100 + 2}" y="${cur[1] * 100 + 2}" width="96" height="96" rx="16" fill="none" stroke="#2b1a10" stroke-width="8" stroke-dasharray="16 10"/>` : '');
 }
 
 const fxText = (x, y, text, color, size = 42) => `<text class="fx-pop" x="${x}" y="${y}" text-anchor="middle" font-size="${size}" font-weight="900" fill="${color}" stroke="#2b1a10" stroke-width="7" paint-order="stroke">${text}</text>`;

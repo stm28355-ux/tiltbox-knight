@@ -1,14 +1,14 @@
 // 遊び方と用語集の中身（手順10）。図が先、文は3行まで。数は表から作る。
 // 画面に依らない文字列だけなので、node のテストで中身を確かめられる（test/glossary.test.js）。
-import { KINDS, BALL_DMG } from '../core/board.js';
+import { KINDS, BALL_DMG, makeRoom, tilt } from '../core/board.js';
 import { CHAPTERS, ITEMS, CHARMS, BAG_MAX, BASE_UNDOS } from '../core/game.js';
 import { DEFS, THEMES, pieceArt, tileArt, pieceIcon, tileIcon, itemIcon, heartSvg, starSvg, undoSvg, arrowSvg } from './art.js';
 
 export const ITEM_TEXT = {
   stake: '空いた床に柱を1本立てる。止め所を作る',
-  plank: '穴を1つふさいで床にする',
+  shovel: '穴を1つふさぐ。空いた床なら穴を1つ掘る',
   herb: 'ハートを1つ戻す',
-  iron: '空いた床に鉄の玉を1つ置く',
+  iron: '箱の壁ぎわの空いた床に、鉄の玉を1つ置く',
   mossball: '空いた床を苔にする。そこで止まる',
 };
 export const CHARM_TEXT = {
@@ -36,6 +36,17 @@ export function stripSvg(rows, { arrow = null, size = 360, ch = 1 } = {}) {
   const arr = arrow ? `<g transform="translate(${w * 50 - 35} ${h * 100 + 2}) scale(.7)"><path transform="rotate(${{ up: 0, right: 90, down: 180, left: 270 }[arrow]} 50 50)" d="M50 10 L88 52 L64 52 L64 90 L36 90 L36 52 L12 52Z" fill="#ffd54a" stroke="#2b1a10" stroke-width="7" stroke-linejoin="round"/></g>` : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${(size * (h * 100 + ah)) / (w * 100)}" viewBox="0 0 ${w * 100} ${h * 100 + ah}">${DEFS}${s}${arr}</svg>`;
 }
+// 1行の盤を傾けた後の絵を、本当の決まり（tilt）で作る（説明と動きが食い違わない）
+function after(row, dir) {
+  const pieces = [];
+  const rows = [[...row].map((c, x) => { if (CODE[c]) { pieces.push([CODE[c], x, 0]); return '.'; } return c; }).join('')];
+  const { room } = tilt(makeRoom({ rows, pieces }), dir);
+  const out = [...room.t];
+  const back = Object.fromEntries(Object.entries(CODE).map(([k, v]) => [v, k]));
+  for (const q of room.p) out[q.x] = back[q.k];
+  return out.join('');
+}
+export const figTilt = (row, dir) => pair(stripSvg([row], { arrow: dir }), stripSvg([after(row, dir)]));
 const pair = (a, b, arrow) => `<div class="fig-pair">${a}<span class="fig-to">→</span>${b}</div>`;
 const wrapSvg = (html) => `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"></svg>${html}`;
 
@@ -68,12 +79,12 @@ export const GLOSSARY = [
     cat: '遊び方',
     items: [
       { id: 'cycle', name: 'ひとまわり', fig: () => cycleFig(), text: ['箱を傾けて、魔物を全部倒すと部屋が片づく。', '片づくと道具を1つ選び、次の部屋へ。', '5部屋目の主を倒すと、お守りを選んで次の章へ。'] },
-      { id: 'tilt', name: '傾ける', fig: () => pair(stripSvg(['.K..S.'], { arrow: 'left' }), stripSvg(['KS....'])), text: ['矢印キー・WASD・矢印を押すと、箱が傾く。', '騎士も魔物も玉も、一緒に止まるまで滑る。', '右の小窓に、4つの向きの結果がいつも出ている。'] },
-      { id: 'strike', name: '当てる', fig: () => pair(stripSvg(['K..S..'], { arrow: 'right' }), stripSvg(['......K'.slice(0, 6)])), text: ['1マス以上滑ってきてぶつかった方が当てる。', '後ろを取った方が勝つ。最初から隣にいた物は当てない。', '騎士→魔物は 1、魔物→騎士はハート−1。'] },
-      { id: 'chain', name: '連鎖', fig: () => pair(stripSvg(['B.S.SS'], { arrow: 'right' }), stripSvg(['.....B'])), text: ['当てて倒したら、止まらずにその先へ滑り続ける。', '1回で何匹も倒せる。', `鉄の玉は当てると ${BALL_DMG} 減らすので、並んだ魔物をまとめて潰せる。`] },
+      { id: 'tilt', name: '傾ける', fig: () => figTilt('.B..K.', 'left'), text: ['矢印キー・WASD・矢印を押すと、箱が傾く。', '騎士も魔物も玉も、一緒に止まるまで滑る。', '右の小窓に、4つの向きの結果がいつも出ている。'] },
+      { id: 'strike', name: '当てる', fig: () => figTilt('K..S..', 'right'), text: ['滑ってきてぶつかった方が当てる。後ろを取った方が勝つ。', '1マスも滑れなかった物は当てない（壁や止まった物の隣）。', '騎士→魔物は 1、魔物→騎士はハート−1。'] },
+      { id: 'chain', name: '連鎖', fig: () => figTilt('B.S.SS', 'right'), text: ['当てて倒したら、止まらずにその先へ滑り続ける。', '1回で何匹も倒せる。', `鉄の玉は当てると ${BALL_DMG} 減らすので、並んだ魔物をまとめて潰せる。`] },
       { id: 'hearts', name: 'ハート', fig: () => `<div class="fig-row">${heartSvg(true, 60)}${heartSvg(true, 60)}${heartSvg(false, 60)}</div>`, text: ['騎士の命。当てられる・穴に落ちる・いばらで減る。', '章の中で持ち越し、章の始めに満タンに戻る。', '0 になったら、戻すか、章の始めから（部屋は同じ）。'] },
       { id: 'undo', name: '戻す', fig: () => `<div class="fig-row">${undoSvg(80)}</div>`, text: ['1手前に戻る（Z キー）。ハートも戻る。', `章ごとに ${BASE_UNDOS} 回。お守りで増える。`] },
-      { id: 'stars', name: '★', fig: () => `<div class="fig-row">${starSvg(true, 56)}${starSvg(true, 56)}${starSvg(true, 56)}</div>`, text: ['一番少ない手数で片づけると★3。', '2手多いまで★2、それより多いと★1。', 'ヒントを見た部屋は★1。'] },
+      { id: 'stars', name: '★', fig: () => `<div class="fig-row">${starSvg(true, 56)}${starSvg(true, 56)}${starSvg(true, 56)}</div>`, text: ['傷なしで、一番少ない手数以内に片づけると★3。', '2手多いまで★2、それより多いと★1。傷を受けたら★2まで。', '道具を使うのも1手。ヒントを見た部屋は★1。'] },
       { id: 'hint', name: 'ヒント', fig: () => `<div class="fig-row">${arrowSvg('right', 80)}</div>`, text: ['今の形から、傷なしで片づく次の1手を見せる（H キー）。', '見た部屋の★は1つになる。'] },
     ],
   },
@@ -100,7 +111,7 @@ export const GLOSSARY = [
   },
   {
     cat: `道具（袋に ${BAG_MAX} つまで）`,
-    items: Object.entries(ITEMS).sort((a, b) => a[1].ch - b[1].ch).map(([k, it]) => ({ id: `it-${k}`, name: it.name, fig: () => itemIcon(k, 150), text: [`${ITEM_TEXT[k]}。`, it.place ? '押してから、光ったマスを押す（右クリックでやめる）。' : '押すとすぐ使う。', `${it.ch}章から選べる。`] })),
+    items: Object.entries(ITEMS).sort((a, b) => a[1].ch - b[1].ch).map(([k, it]) => ({ id: `it-${k}`, name: it.name, fig: () => itemIcon(k, 150), text: [`${ITEM_TEXT[k]}。使うと1手に数える。`, it.place ? '押してから、光ったマスを押す（キーは矢印と Enter。右クリックか Esc でやめる）。' : '押すとすぐ使う。', `${it.ch}章から選べる。`] })),
   },
   {
     cat: 'お守り（主を倒すと選ぶ）',

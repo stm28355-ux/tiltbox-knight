@@ -18,12 +18,12 @@ export const CHAPTERS = [
   { id: 5, name: '王の宝箱', fresh: '向き床で通る向きを選ぶ・2×2 の主を連鎖で削る', boss: 'boxking' },
 ];
 
-// 道具（使い切り）。place：置ける所（floor＝空いた床、hole＝穴、null＝置かない）
+// 道具（使い切り。使うと1手に数える）。place：置ける所（floor＝空いた床、edge＝箱の壁ぎわの空いた床、dig＝穴か空いた床、null＝置かない）
 export const ITEMS = {
   stake: { name: '杭', ch: 1, place: 'floor', color: '#b07a45', shape: 'stake' },
-  plank: { name: '板', ch: 1, place: 'hole', color: '#d9a866', shape: 'plank' },
+  shovel: { name: 'シャベル', ch: 1, place: 'dig', color: '#d9a866', shape: 'shovel' },
   herb: { name: '薬草', ch: 1, place: null, color: '#5cc46a', shape: 'herb' },
-  iron: { name: '鉄の玉', ch: 2, place: 'floor', color: '#8a93a6', shape: 'ball' },
+  iron: { name: '鉄の玉', ch: 2, place: 'edge', color: '#8a93a6', shape: 'ball' },
   mossball: { name: '苔の玉', ch: 3, place: 'floor', color: '#7bbf4a', shape: 'moss' },
 };
 
@@ -41,7 +41,7 @@ export const chapter = (s) => CHAPTERS[s.ch - 1];
 export const fxOf = (s) => ({ feather: s.charms.includes('feather'), thornShield: s.charms.includes('thornShield'), gauntlet: s.charms.includes('gauntlet') });
 export const maxHeartsOf = (charms) => BASE_HEARTS + (charms.includes('helm') ? 1 : 0);
 export const undosOf = (charms) => BASE_UNDOS + (charms.includes('hourglass') ? 2 : 0);
-export const offerSize = (s) => (s.charms.includes('map') ? 4 : 3);
+export const offerSize = (s) => (s.ch === 1 ? 2 : 3) + (s.charms.includes('map') ? 1 : 0);
 
 export function tplById(id) {
   for (const ch of Object.keys(ROOMS.intro)) if (ROOMS.intro[ch].id === id) return ROOMS.intro[ch];
@@ -76,7 +76,7 @@ function chapterRooms(rs, ch) {
 
 function enterRoom(s, ri) {
   const tpl = tplById(s.rooms[ri]);
-  return { ...s, ri, room: makeRoom(tpl), par: tpl.par, tilts: 0, hist: [], phase: 'play', offer: null, lastEv: null };
+  return { ...s, ri, room: makeRoom(tpl), par: tpl.par, tilts: 0, roomDmg: 0, hist: [], phase: 'play', offer: null, lastEv: null };
 }
 
 function startChapter(s, ch) {
@@ -97,12 +97,13 @@ export function newGame(seed = 1) {
   return startChapter(s, 1);
 }
 
-export const starsFor = (tilts, par) => (tilts <= par ? 3 : tilts <= par + 2 ? 2 : 1);
+// ★：傷なしで一番少ない手以内なら3。傷を受けたら2まで
+export const starsFor = (tilts, par, dmg = 0) => Math.min(dmg > 0 ? 2 : 3, tilts <= par ? 3 : tilts <= par + 2 ? 2 : 1);
 export const isBossRoom = (s) => s.ri === s.rooms.length - 1;
 export const bossOf = (s) => s.room?.p.find((q) => KINDS[q.k].boss) ?? null;
 
-function snapshot(s) {
-  return { room: s.room, hearts: s.hearts, items: s.items, tilts: s.tilts };
+function snapshot(s, item = false) {
+  return { room: s.room, hearts: s.hearts, items: s.items, tilts: s.tilts, roomDmg: s.roomDmg ?? 0, item };
 }
 
 // 傾ける
@@ -112,14 +113,14 @@ export function doTilt(s, dir) {
   if (!ev.moved) return { ...s, lastEv: ev };
   const hearts = Math.max(0, s.hearts - ev.heroDmg);
   const stats = { ...s.stats, kills: s.stats.kills + ev.kills.length, bestChain: Math.max(s.stats.bestChain, ev.chain) };
-  let n = { ...s, room, hearts, tilts: s.tilts + 1, tiltsTotal: s.tiltsTotal + 1, hist: [...s.hist, snapshot(s)], stats, lastEv: ev };
+  let n = { ...s, room, hearts, roomDmg: (s.roomDmg ?? 0) + ev.heroDmg, tilts: s.tilts + 1, tiltsTotal: s.tiltsTotal + 1, hist: [...s.hist, snapshot(s)], stats, lastEv: ev };
   if (hearts <= 0) return { ...n, phase: 'lost' };
   if (cleared(room)) n = roomCleared(n);
   return n;
 }
 
 function roomCleared(s) {
-  const st = hintedHere(s) ? 1 : starsFor(s.tilts, s.par);
+  const st = hintedHere(s) ? 1 : starsFor(s.tilts, s.par, s.roomDmg ?? 0);
   const n = { ...s, starSum: s.starSum + st, roomStars: [...s.roomStars, st], stats: { ...s.stats, rooms: s.stats.rooms + 1 }, lastStars: st };
   if (isBossRoom(n)) {
     if (n.ch >= CHAPTERS.length) return { ...n, phase: 'done', done: true };
@@ -156,17 +157,18 @@ export function pickCharm(s, i) {
   return startChapter({ ...s, charms }, s.ch + 1);
 }
 
-export const canUndo = (s) => (s.phase === 'play' || s.phase === 'lost') && s.undos > 0 && s.hist.length > 0;
+export const canUndo = (s) => (s.phase === 'play' || s.phase === 'lost') && s.hist.length > 0 && (s.undos > 0 || s.hist[s.hist.length - 1].item === true);
 export function undo(s) {
   if (!canUndo(s)) return s;
   const h = s.hist[s.hist.length - 1];
-  return { ...s, room: h.room, hearts: h.hearts, items: h.items, tilts: h.tilts, hist: s.hist.slice(0, -1), undos: s.undos - 1, phase: 'play', lastEv: null };
+  // 道具を置いた直後の戻すは数えない（置き間違いのやり直し）
+  return { ...s, room: h.room, hearts: h.hearts, items: h.items, tilts: h.tilts, roomDmg: h.roomDmg ?? 0, hist: s.hist.slice(0, -1), undos: h.item ? s.undos : s.undos - 1, phase: 'play', lastEv: null };
 }
 
 // 章の始めからやり直す（部屋は同じ）
 export function retryChapter(s) {
   const c = s.chStart;
-  const n = { ...s, hearts: c.hearts, undos: c.undos, items: c.items.slice(), charms: c.charms.slice(), starSum: c.starSum, roomStars: s.roomStars.slice(0, (s.ch - 1) * ROOMS_PER_CH), stats: { ...s.stats, retries: s.stats.retries + 1 } };
+  const n = { ...s, hinted: null, rs: c.rs, hearts: c.hearts, undos: c.undos, items: c.items.slice(), charms: c.charms.slice(), starSum: c.starSum, roomStars: s.roomStars.slice(0, (s.ch - 1) * ROOMS_PER_CH), stats: { ...s.stats, retries: s.stats.retries + 1 } };
   return enterRoom(n, 0);
 }
 
@@ -183,7 +185,8 @@ export function canPlace(s, idx, x, y) {
     const n = KINDS[q.k].size ?? 1;
     return x >= q.x && x < q.x + n && y >= q.y && y < q.y + n;
   });
-  if (it.place === 'hole') return TILES[c].hole === true;
+  if (it.place === 'dig') return TILES[c].hole === true || (c === '.' && !taken);
+  if (it.place === 'edge' && !(x === 0 || y === 0 || x === r.w - 1 || y === r.h - 1)) return false;
   return c === '.' && !taken;
 }
 
@@ -191,12 +194,12 @@ export function useItem(s, idx, x = 0, y = 0) {
   if (!canPlace(s, idx, x, y)) return s;
   const k = s.items[idx];
   const items = s.items.filter((_, i) => i !== idx);
-  const base = { ...s, items, hist: [...s.hist, snapshot(s)], lastEv: null };
+  const base = { ...s, items, hist: [...s.hist, snapshot(s, true)], tilts: s.tilts + 1, lastEv: null };
   if (k === 'herb') return { ...base, hearts: Math.min(maxHeartsOf(s.charms), s.hearts + 1) };
   const room = cloneRoom(s.room);
   const at = y * room.w + x;
   if (k === 'stake') room.t[at] = '#';
-  else if (k === 'plank') room.t[at] = '.';
+  else if (k === 'shovel') room.t[at] = TILES[room.t[at]].hole ? '.' : 'o';
   else if (k === 'mossball') room.t[at] = 'm';
   else if (k === 'iron') { room.p.push({ id: room.nid, k: 'ball', x, y, hp: 1 }); room.nid++; }
   return { ...base, room };
@@ -208,7 +211,7 @@ export function nextTask(s) {
   if (s.phase === 'lost') return { text: 'ハートが尽きた：戻すか、章の始めから', left: 0 };
   if (s.phase === 'pick') return { text: '道具を1つ選ぶ', left: 0 };
   if (s.phase === 'charm') return { text: 'お守りを1つ選ぶ', left: 0 };
-  return { text: isBossRoom(s) ? '主を倒す' : '魔物を全部倒す', left: enemiesLeft(s.room) };
+  return { text: isBossRoom(s) ? '主と手下を全部倒す' : '魔物を全部倒す', left: enemiesLeft(s.room) };
 }
 
 export { enemiesLeft };

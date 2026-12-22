@@ -108,6 +108,26 @@ function score(tpl, sol) {
   return { traps, chain, dirs, s: chain * 3 + traps * 2 + dirs };
 }
 
+const FX = [];
+for (let m = 1; m < 8; m++) FX.push({ feather: !!(m & 1), thornShield: !!(m & 2), gauntlet: !!(m & 4) });
+// お守りを持っても、傷なしで解けるか（力の籠手で止め所が消える部屋があった）
+const charmSafe = (r, depth) => FX.every((fx) => solve(r, { maxDepth: depth + 4, fx, maxStates: 120000 }));
+// 決まった押し方（1〜3手のくり返し）で、傷なしに片づいてしまうか（考えずに勝てる部屋を外す）
+function patternWins(r) {
+  const pats = [];
+  for (const a of DIR_KEYS) { pats.push([a]); for (const b of DIR_KEYS) { pats.push([a, b]); for (const c of DIR_KEYS) pats.push([a, b, c]); } }
+  for (const p of pats) {
+    let x = r;
+    for (let i = 0; i < 16; i++) {
+      const { room, ev } = tilt(x, p[i % p.length]);
+      if (ev.heroDmg) break;
+      x = room;
+      if (!x.p.some((q) => KINDS[q.k].enemy)) return true;
+    }
+  }
+  return false;
+}
+
 function build(spec, ch, prefix, per, tries) {
   const seen = new Set();
   const ok = [];
@@ -125,6 +145,8 @@ function build(spec, ch, prefix, per, tries) {
     const sc = score(tpl, sol);
     const { D, dmg } = roomTrial({ ...tpl, par: sol.len });
     if (spec.noHurt && dmg > 0) continue;
+    if (sol.len >= 4 && patternWins(r)) continue;
+    if (!charmSafe(r, spec.len[1])) continue;
     if (dmg > (spec.boss ? 1 : 2)) continue;
     if (spec.band && (D < spec.band[0] || D > spec.band[1])) continue;
     ok.push({ ...tpl, par: sol.len, best: sol.dirs, D, _s: sc.s + D, _chain: sc.chain, _traps: sc.traps });

@@ -146,8 +146,8 @@ export const DEFS = `<defs>
   <radialGradient id="gSlime" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#d6ffcf"/><stop offset=".5" stop-color="#7fdc72"/><stop offset="1" stop-color="#3aa65a"/></radialGradient>
   <linearGradient id="gShell" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb35c"/><stop offset="1" stop-color="#e2602e"/></linearGradient>
   <radialGradient id="gUrchin" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#f6d2ff"/><stop offset="1" stop-color="#a65ac8"/></radialGradient>
-  <linearGradient id="gGhost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9d4ff"/></linearGradient>
-  <linearGradient id="gStone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe2ea"/><stop offset="1" stop-color="#9aa0b2"/></linearGradient>
+  <linearGradient id="gGhost" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6f0ff"/><stop offset="1" stop-color="#b9a6f2"/></linearGradient>
+  <linearGradient id="gStone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0dcb4"/><stop offset="1" stop-color="#b8945e"/></linearGradient>
   <linearGradient id="gPillar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e0a868"/><stop offset="1" stop-color="#b9783e"/></linearGradient>
   <radialGradient id="gKing" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#f0d6ff"/><stop offset=".55" stop-color="#a77be0"/><stop offset="1" stop-color="#6a44b0"/></radialGradient>
   <radialGradient id="gHole" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#0d0806"/><stop offset="1" stop-color="#3a2416"/></radialGradient>
@@ -164,7 +164,7 @@ export const tileIcon = (c, size = 64, th = THEMES[1]) => iconSvg(tileArt(c, th)
 export function itemArt(k) {
   switch (k) {
     case 'stake': return `<path d="M50 92 L36 64 L36 14 Q50 6 64 14 L64 64Z" fill="url(#gPillar)" stroke="${OL}" stroke-width="${SW}" stroke-linejoin="round"/><path d="M36 26 L64 26" stroke="${OL}" stroke-width="3"/>`;
-    case 'plank': return `<rect x="10" y="34" width="80" height="34" rx="6" fill="#d9a866" stroke="${OL}" stroke-width="${SW}" transform="rotate(-12 50 50)"/><g fill="${OL}" transform="rotate(-12 50 50)"><circle cx="20" cy="51" r="3"/><circle cx="80" cy="51" r="3"/></g>`;
+    case 'shovel': return `<path d="M50 10 L50 58" stroke="${OL}" stroke-width="12" stroke-linecap="round"/><path d="M50 10 L50 58" stroke="#c98d50" stroke-width="6" stroke-linecap="round"/><path d="M38 12 L62 12" stroke="${OL}" stroke-width="10" stroke-linecap="round"/><path d="M30 58 L70 58 L66 80 Q50 96 34 80Z" fill="url(#gIron)" stroke="${OL}" stroke-width="${SW}" stroke-linejoin="round"/>`;
     case 'herb': return `<path d="M50 90 L50 40" stroke="#3a7a2a" stroke-width="5"/><path d="M50 60 Q20 56 18 26 Q46 28 50 60Z" fill="#5cc46a" stroke="${OL}" stroke-width="3.5"/><path d="M50 50 Q80 44 82 14 Q54 18 50 50Z" fill="#7ad86a" stroke="${OL}" stroke-width="3.5"/><circle cx="50" cy="30" r="7" fill="#ff7a8a" stroke="${OL}" stroke-width="3"/>`;
     case 'iron': return pieceArt('ball');
     case 'mossball': return tileArt('m', THEMES[1]);

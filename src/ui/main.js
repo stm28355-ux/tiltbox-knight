@@ -33,12 +33,12 @@ scene('start', '1章の入門の部屋', () => { s = G.newGame(1); });
 scene('title', '題名の窓', () => { s = G.newGame(1); return () => titleDialog(); });
 scene('chapter', '章の始めの窓（2章）', () => { s = G.jumpTo(2, 2, 0, { charms: ['helm'] }); return () => chapterDialog(); });
 for (const ch of [2, 3, 4, 5]) scene(`ch${ch}`, `${ch}章の束の部屋`, () => { s = G.jumpTo(ch, ch, 2, { charms: ['helm', 'feather', 'map', 'gauntlet'].slice(0, ch - 1), items: ['stake', 'iron', 'herb'].slice(0, ch - 1) }); });
-for (const ch of [1, 3, 5]) scene(`boss${ch}`, `${ch}章の主の部屋`, () => { s = G.jumpTo(ch + 10, ch, 4, { charms: ['thornShield', 'hourglass', 'helm', 'map'].slice(0, ch - 1), items: ['plank', 'mossball', 'iron'] }); });
+for (const ch of [1, 3, 5]) scene(`boss${ch}`, `${ch}章の主の部屋`, () => { s = G.jumpTo(ch + 10, ch, 4, { charms: ['thornShield', 'hourglass', 'helm', 'map'].slice(0, ch - 1), items: ['shovel', 'mossball', 'iron'] }); });
 scene('preview', '矢印に指を乗せた（先の形）', () => { s = G.newGame(1); return () => setHover('right'); });
 scene('item', '道具を置く所を選んでいる', () => { s = G.jumpTo(3, 2, 1, { items: ['iron', 'stake', 'herb'] }); return () => selectItem(0); });
 scene('hint', 'ヒントを出した', () => { s = G.jumpTo(4, 3, 1); return () => doHint(); });
-scene('pick', '道具を選ぶ窓', () => { s = { ...G.jumpTo(5, 1, 1, { items: ['stake'] }), phase: 'pick', offer: ['stake', 'plank', 'herb'], lastStars: 3 }; return () => pickDialog(); });
-scene('pickfull', '道具を選ぶ窓（袋がいっぱい）', () => { s = { ...G.jumpTo(5, 3, 2, { items: ['stake', 'iron', 'herb'], charms: ['map'] }), phase: 'pick', offer: ['iron', 'mossball', 'plank', 'stake'], lastStars: 2 }; return () => pickDialog(); });
+scene('pick', '道具を選ぶ窓', () => { s = { ...G.jumpTo(5, 1, 1, { items: ['stake'] }), phase: 'pick', offer: ['stake', 'shovel', 'herb'], lastStars: 3 }; return () => pickDialog(); });
+scene('pickfull', '道具を選ぶ窓（袋がいっぱい）', () => { s = { ...G.jumpTo(5, 3, 2, { items: ['stake', 'iron', 'herb'], charms: ['map'] }), phase: 'pick', offer: ['iron', 'mossball', 'shovel', 'stake'], lastStars: 2 }; return () => pickDialog(); });
 scene('charm', 'お守りを選ぶ窓', () => { s = { ...G.jumpTo(6, 1, 4), phase: 'charm', offer: ['helm', 'feather', 'gauntlet'], lastStars: 3 }; return () => charmDialog(); });
 scene('lost', 'ハートが尽きた窓', () => { s = { ...G.jumpTo(7, 2, 2), hearts: 0, phase: 'lost' }; s = { ...s, hist: [{ room: s.room, hearts: 1, items: s.items, tilts: 0 }] }; return () => lostDialog(); });
 scene('done', 'クリアの窓', () => { s = { ...G.jumpTo(8, 5, 4, { charms: ['helm', 'feather', 'gauntlet', 'map'] }), phase: 'done', done: true, starSum: 66, stats: { kills: 112, rooms: 25, bestChain: 4, retries: 1 } }; rec.playSec = 2710; return () => doneDialog(); });
@@ -55,9 +55,9 @@ const $game = document.getElementById('game');
 function layout() {
   $game.innerHTML = `
     <section class="side side-l panel frame">
-      <div class="ch-info"><div class="ch-no"></div><div class="ch-title"></div><div class="rooms"></div></div>
+      <div class="ch-info"><div class="ch-no"></div><div class="ch-title"></div><div class="rooms"></div><div class="goal"></div></div>
       <div class="blk"><h3>ハート</h3><div class="hearts"></div></div>
-      <button class="btn undo" data-act="undo" title="1手前に戻る（Z）"></button>
+      <div class="undo-row"><button class="btn undo" data-act="undo" title="1手前に戻る（Z）"></button><button class="btn retry" data-act="retry" title="章の始めからやり直す（2回押す）">章の始めから</button></div>
       <div class="blk"><h3>道具 <small>押して、置くマスを押す</small></h3><div class="bag"></div></div>
       <div class="blk"><h3>お守り</h3><div class="charms"></div></div>
     </section>
@@ -86,6 +86,7 @@ function renderPanels() {
   $game.querySelector('.ch-no').textContent = `${s.ch}章`;
   $game.querySelector('.ch-title').textContent = th.name;
   $game.querySelector('.rooms').innerHTML = s.rooms.map((_, i) => `<span class="rm ${i < s.ri ? 'done' : i === s.ri ? 'now' : ''} ${i === s.rooms.length - 1 ? 'boss' : ''}">${i === s.rooms.length - 1 ? '主' : i + 1}</span>`).join('');
+  $game.querySelector('.goal').innerHTML = s.phase === 'play' ? `<b>${s.tilts}手</b><span>${starSvg(true, 14)}3は傷なし ${s.par}手まで</span>` : '';
   const maxH = G.maxHeartsOf(s.charms);
   $game.querySelector('.hearts').innerHTML = Array.from({ length: maxH }, (_, i) => heartSvg(i < s.hearts, 30)).join('');
   const u = $game.querySelector('.undo');
@@ -118,7 +119,7 @@ function renderBoard() {
   box.innerHTML = boardSvg(s.room, s.ch);
   box.dataset.size = s.room.w;
   const svg = box.querySelector('svg');
-  if (mode) showMarks(svg, placeCells(mode.item));
+  if (mode) showMarks(svg, placeCells(mode.item), '#7ec8ff', mode.cur);
   else if (hintDir) showMarks(svg, [], '#ffd54a');
   if (hover && previews?.[hover]) showGhost(svg, s.room, previews[hover]);
 }
@@ -131,12 +132,12 @@ function renderMinis() {
     const p = previews[d];
     el.classList.toggle('hint-on', hintDir === d);
     el.disabled = s.phase !== 'play';
-    if (!p) { el.querySelector('.mini-board').innerHTML = ''; el.querySelector('.mini-note').innerHTML = ''; continue; }
+    if (!p) { el.querySelector('.mini-board').innerHTML = ''; el.querySelector('.mini-note').innerHTML = ''; el.classList.remove('danger', 'good', 'hint-on'); continue; }
     el.querySelector('.mini-board').innerHTML = boardSvg(p.room, s.ch, { mini: true });
     const ev = p.ev;
     const left = enemiesLeft(p.room);
     el.querySelector('.mini-note').innerHTML = !ev.moved ? '<span class="still">動かない</span>'
-      : `${ev.kills.length ? `<span class="kill">${pieceIcon('slime', 18)}×${ev.kills.length}</span>` : ''}${ev.heroDmg ? `<span class="hurt">${heartSvg(true, 16)}−${ev.heroDmg}</span>` : ''}${left === 0 ? '<span class="clear">片づく</span>' : ''}`;
+      : `${ev.kills.length ? `<span class="kill">${pieceIcon(ev.kills[0].k, 18)}×${ev.kills.length}</span>` : ''}${ev.heroDmg ? `<span class="hurt">${heartSvg(true, 16)}−${ev.heroDmg}</span>` : ''}${left === 0 ? '<span class="clear">片づく</span>' : ''}`;
     el.classList.toggle('danger', ev.heroDmg > 0);
     el.classList.toggle('good', ev.kills.length > 0 && !ev.heroDmg);
   }
@@ -210,6 +211,7 @@ function afterTilt(before, ev) {
   const still = document.querySelector('[data-dir]:hover')?.dataset.dir;
   if (still && s.phase === 'play') setHover(still);
   if (s.phase === 'lost') { play('lost'); setTimeout(lostDialog, 350); return; }
+  if (s.phase === 'play' && !solve(s.room, { maxDepth: 16, fx: G.fxOf(s), noDamage: false, maxStates: 60000, soft: true })) { play('lost'); setTimeout(stuckDialog, 300); queued = null; return; }
   if (s.phase !== 'play') roomDone(before);
   else if (queued) { const q = queued; queued = null; doTilt(q); }
   queued = null;
@@ -219,7 +221,7 @@ function roomDone(before) {
   play('clear');
   addCount(rec, 'rooms');
   const st = s.lastStars ?? 1;
-  toast(`<b>片づいた！</b><span class="stars">${[1, 2, 3].map((i) => starSvg(i <= st, 30)).join('')}</span><small>${s.tilts}手（一番少ない手 ${s.par}）</small>`, 1300, 'clear');
+  toast(`<b>片づいた！</b><span class="stars">${[1, 2, 3].map((i) => starSvg(i <= st, 30)).join('')}</span><small>${s.tilts}手（傷なしの一番少ない手 ${s.par}）</small>`, 1300, 'clear');
   if (s.phase === 'done') {
     addCount(rec, 'clears');
     setMax(rec, 'stars', s.starSum);
@@ -280,10 +282,10 @@ function selectItem(i) {
     return;
   }
   if (mode?.item === i) { cancelMode(); return; }
-  mode = { item: i };
+  mode = { item: i, cur: placeCells(i)[0] ?? [0, 0] };
   play('click');
   render();
-  toast(`<b>${it.name}</b><small>光ったマスを押す（右クリックか Esc でやめる）</small>`, 1800);
+  toast(`<b>${it.name}</b><small>光ったマスを押す（矢印と Enter でも。右クリックか Esc でやめる）</small>`, 1800);
 }
 
 function cancelMode() { mode = null; render(); }
@@ -301,6 +303,14 @@ function placeAt(x, y) {
 }
 
 // ---- 窓 ----
+// 今の段階の窓を開く（読み込み直した後・題名を閉じた後も、ここを通す）
+function phaseDialog() {
+  if (s.phase === 'pick') pickDialog();
+  else if (s.phase === 'charm') charmDialog();
+  else if (s.phase === 'lost') lostDialog();
+  else if (s.phase === 'done') doneDialog();
+}
+
 function titleDialog() {
   const has = load();
   openDialog({
@@ -318,9 +328,9 @@ function titleDialog() {
     },
     buttons: [
       ...(has && !has.done ? [{ label: 'つづける', main: true, act: 'continue' }] : []),
-      { label: has && !has.done ? 'はじめから' : 'はじめる', main: !(has && !has.done), act: 'new', onClick: () => { if (has && !has.done) { s = G.newGame(Date.now() % 100000); lapStart = now(); persist(); render(); } } },
+      { label: has && !has.done ? 'はじめから' : 'はじめる', main: !(has && !has.done), act: 'new', onClick: () => { if (has) { s = G.newGame(Date.now() % 100000); lapStart = now(); persist(); render(); } } },
     ],
-    onClose: (why) => { if (why === 'new' || (s.ri === 0 && s.tilts === 0 && s.ch === 1)) setTimeout(chapterDialog, 50); },
+    onClose: (why) => { if (why === 'new' || (s.phase === 'play' && s.ri === 0 && s.tilts === 0 && s.ch === 1)) setTimeout(chapterDialog, 50); else setTimeout(phaseDialog, 50); },
   });
 }
 
@@ -413,6 +423,19 @@ function lostDialog() {
   });
 }
 
+function stuckDialog() {
+  const can = G.canUndo(s);
+  openDialog({
+    title: 'もう片づかない形',
+    size: 's',
+    body: `<div class="lost">${undoSvg(48)}<p>この形からは、魔物を全部は倒せない。<br>${can ? `戻すと1手前から（残り ${s.undos} 回）。` : ''}章の始めからやり直すと、部屋は同じ。</p></div>`,
+    buttons: [
+      ...(can ? [{ label: '戻す', main: true, act: 'undo', onClick: () => { s = G.undo(s); play('undo'); persist(); render(); } }] : []),
+      { label: '章の始めから', main: !can, act: 'retry', onClick: () => { s = G.retryChapter(s); play('ok'); persist(); render(); } },
+    ],
+  });
+}
+
 function doneDialog() {
   openDialog({
     title: 'クリア！ 王の宝箱を開けた',
@@ -424,6 +447,7 @@ function doneDialog() {
         <div class="charms">${s.charms.map((c) => itemIcon(c, 40)).join('')}</div>`;
     },
     buttons: [{ label: 'もう一度', main: true, act: 'again', onClick: () => { s = G.newGame(Date.now() % 100000); lapStart = now(); persist(); render(); setTimeout(chapterDialog, 60); } }],
+    onClose: (why) => { if (s.phase === 'done' && why !== 'again') setTimeout(doneDialog, 30); },
   });
 }
 
@@ -444,7 +468,7 @@ function openSettings() {
       const io = el.querySelector('.io');
       el.querySelector('[data-act=volume]').addEventListener('input', (e) => { settings.volume = Number(e.target.value); setAudio(settings); saveSettings(settings); });
       el.querySelector('[data-act=mute]').addEventListener('change', (e) => { settings.mute = e.target.checked; setAudio(settings); saveSettings(settings); });
-      el.querySelector('[data-act=retry]').addEventListener('click', () => { if (s.phase === 'play' || s.phase === 'lost') { s = G.retryChapter(s); persist(); render(); closeDialog('retry'); } });
+      el.querySelector('[data-act=retry]').addEventListener('click', () => { if (s.phase !== 'done') { s = G.retryChapter(s); mode = null; hintDir = null; persist(); render(); closeDialog('retry'); } });
       el.querySelector('[data-act=export]').addEventListener('click', () => { io.value = exportText(s); io.select(); });
       el.querySelector('[data-act=import]').addEventListener('click', () => {
         try { s = importText(io.value); persist(); render(); closeDialog('import'); } catch (err) { io.value = ''; io.placeholder = err.message; }
@@ -468,6 +492,11 @@ document.addEventListener('click', (e) => {
   if (a.startsWith('tilt:')) doTilt(a.slice(5));
   else if (a.startsWith('item:')) selectItem(Number(a.slice(5)));
   else if (a === 'undo') doUndo();
+  else if (a === 'retry') {
+    if (busy || s.phase === 'done') return;
+    if (performance.now() - (el._armed ?? 0) > 3000) { el._armed = performance.now(); el.textContent = 'もう一度押す'; setTimeout(() => { if (el.isConnected) el.textContent = '章の始めから'; }, 3000); return; }
+    closeDialog('retry'); s = G.retryChapter(s); mode = null; hintDir = null; play('ok'); persist(); render();
+  }
   else if (a === 'hint') doHint();
   else if (a === 'help') { play('click'); openGlossary(); }
   else if (a === 'settings') { play('click'); openSettings(); }
@@ -493,6 +522,14 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { const m = document.querySelector('.dlg-foot .btn-main'); if (m) { e.preventDefault(); m.click(); } }
     return;
   }
+  if (mode && KEYS[e.key]) {
+    e.preventDefault();
+    const [dx, dy] = { up: [0, -1], right: [1, 0], down: [0, 1], left: [-1, 0] }[KEYS[e.key]];
+    mode.cur = [Math.max(0, Math.min(s.room.w - 1, mode.cur[0] + dx)), Math.max(0, Math.min(s.room.h - 1, mode.cur[1] + dy))];
+    renderBoard();
+    return;
+  }
+  if (mode && e.key === 'Enter') { e.preventDefault(); placeAt(mode.cur[0], mode.cur[1]); return; }
   if (KEYS[e.key]) { e.preventDefault(); if (!e.repeat || !busy) doTilt(KEYS[e.key]); }
   else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') { e.preventDefault(); doUndo(); }
   else if (['1', '2', '3'].includes(e.key)) selectItem(Number(e.key) - 1);

@@ -74,7 +74,7 @@ function pickItemBy(s, plan, rs) {
   if (plan !== 'case' && o.includes(plan)) i = o.indexOf(plan);
   else if (plan === 'case') {
     // 場合で選ぶ：ハートが減っていれば薬草、穴が多い章は板、それ以外は玉・杭・苔
-    const want = s.hearts <= 1 ? ['herb', 'iron', 'stake'] : ['iron', 'stake', 'mossball', 'plank', 'herb'];
+    const want = s.hearts <= 1 ? ['herb', 'iron', 'stake'] : ['iron', 'stake', 'mossball', 'shovel', 'herb'];
     i = Math.max(0, o.indexOf(want.find((w) => o.includes(w)) ?? o[0]));
   } else {
     let r;
