@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tiltbox Knight</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="title">
+<header class="bar frame">
+  <h1 class="logo">かたむけ箱の騎士<small>Tiltbox Knight</small></h1>
+  <div class="bar-now" id="now" data-ui="now"></div>
+  <nav class="bar-btns">
+    <button class="btn" data-act="help">遊び方</button>
+    <button class="btn" data-act="settings">設定</button>
+  </nav>
+</header>
+<main id="game" class="game"></main>
+<div id="dialog-root"></div>
+<script type="module" src="src/ui/main.js"></script>
+</body>
+</html>
