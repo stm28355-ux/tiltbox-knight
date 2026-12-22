@@ -91,12 +91,13 @@ function renderPanels() {
   const u = $game.querySelector('.undo');
   u.innerHTML = `${undoSvg(22)}<span>戻す</span><b>${s.undos}</b>`;
   u.disabled = !G.canUndo(s);
+  u.title = G.canUndo(s) ? '1手前に戻る（Z）' : s.undos <= 0 ? 'この章の戻すは使い切った' : 'まだ傾けていない';
   $game.querySelector('.bag').innerHTML = Array.from({ length: G.BAG_MAX }, (_, i) => {
     const k = s.items[i];
     if (!k) return '<span class="slot empty"></span>';
     const it = G.ITEMS[k];
     const ok = s.phase === 'play' && (it.place || G.canPlace(s, i));
-    return `<button class="slot ${mode?.item === i ? 'on' : ''}" data-act="item:${i}" ${ok ? '' : 'disabled'} title="${it.name}：${ITEM_TEXT[k]}">${itemIcon(k, 40)}<span>${it.name}</span><kbd>${i + 1}</kbd></button>`;
+    return `<button class="slot ${mode?.item === i ? 'on' : ''}" data-act="item:${i}" ${ok ? '' : 'disabled'} title="${it.name}：${ITEM_TEXT[k]}${ok ? '' : k === 'herb' ? '（ハートは満タン）' : ''}">${itemIcon(k, 40)}<span>${it.name}</span><kbd>${i + 1}</kbd></button>`;
   }).join('');
   $game.querySelector('.charms').innerHTML = s.charms.length ? s.charms.map((c2) => `<span class="charm" title="${G.CHARMS[c2].name}：${CHARM_TEXT[c2]}">${itemIcon(c2, 34)}<span>${G.CHARMS[c2].name}</span></span>`).join('') : '<span class="none">主を倒すと選べる</span>';
   const hint = $game.querySelector('.hint');
@@ -205,6 +206,9 @@ function afterTilt(before, ev) {
   if (ev.chain >= 2) toast(`<b>${ev.chain}連！</b>`, 900, 'chain');
   persist();
   render();
+  // 矢印に指を乗せたままなら、次の先の形をすぐ出す
+  const still = document.querySelector('[data-dir]:hover')?.dataset.dir;
+  if (still && s.phase === 'play') setHover(still);
   if (s.phase === 'lost') { play('lost'); setTimeout(lostDialog, 350); return; }
   if (s.phase !== 'play') roomDone(before);
   else if (queued) { const q = queued; queued = null; doTilt(q); }
